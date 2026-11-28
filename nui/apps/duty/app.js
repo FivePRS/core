@@ -103,7 +103,7 @@ function renderForm() {
   const departments = view.departments ?? [];
   document.getElementById("departments").replaceChildren(
     ...departments.map((department) =>
-      choice(department.name, null, department.id === selectedDepartment, { department: department.id }, departmentIcon(department.name))
+      choice(department.name, null, department.id === selectedDepartment, { department: department.id }, departmentIcon(department.key))
     )
   );
   document.getElementById("no-departments").hidden = departments.length > 0;
@@ -113,7 +113,7 @@ function renderForm() {
   callsignInput.placeholder = `${agency?.callsignPrefix || "UNIT"}-ID`;
   document.getElementById("agency-step").hidden = agencies.length === 0;
   document.getElementById("agencies").replaceChildren(
-    ...agencies.map((item) => choice(item.name, item.callsignPrefix, item.id === selectedAgency, { agency: item.id }))
+    ...agencies.map((item) => choice(item.name, item.callsignPrefix, item.id === selectedAgency, { agency: item.id }, item.hasIcon ? agencyIcon(item.id) : null))
   );
 
   renderStarts();
@@ -154,7 +154,7 @@ function render(next) {
   if (view.isOnDuty) {
     setText("unit-callsign", view.unit?.callsign ?? view.callsign);
     setText("unit-agency", view.unit?.agency ?? "");
-    setDepartmentIcon("unit-icon", view.department);
+    setDepartmentIcon("unit-icon", view.departmentKey, view.unit?.agencyId);
     document.getElementById("off").disabled = false;
     return;
   }

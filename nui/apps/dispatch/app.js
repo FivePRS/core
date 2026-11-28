@@ -76,7 +76,7 @@ function renderActive(active, self) {
 }
 
 function renderSelf(self, calls) {
-  setDepartmentIcon("me-icon", self.department);
+  setDepartmentIcon("me-icon", self.departmentKey, self.agencyId);
   setText("me-callsign", self.callsign);
   setText("me-detail", `${self.name} · ${self.agency} · ${self.territory ?? "Unincorporated"}`);
 

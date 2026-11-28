@@ -372,6 +372,76 @@ body {
   display: none;
 }
 
+.speed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.714rem;
+}
+
+.speed-hint {
+  margin: 0;
+  font-size: 0.857rem;
+}
+
+.clock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.714rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.714rem;
+  background: var(--surface);
+}
+
+.clock-speed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.286rem;
+}
+
+.clock-speed b {
+  font-size: 1.714rem;
+  line-height: 1;
+  color: #f87171;
+}
+
+.clock-speed small {
+  font-size: 0.714rem;
+  color: var(--muted);
+}
+
+.clock-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.143rem;
+  min-width: 0;
+}
+
+.clock-plate {
+  font-weight: 700;
+}
+
+.clock-meta {
+  overflow: hidden;
+  font-size: 0.857rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clock-actions {
+  display: flex;
+  gap: 0.429rem;
+}
+
 .reports {
   display: grid;
   grid-template-columns: 21.429rem minmax(0, 1fr);

@@ -69,8 +69,7 @@ function renderPanel(player) {
   setText("panel-name", player.name);
   setText("panel-license", player.license);
 
-  const department = departmentName(player.department);
-  const ranks = view.ranks?.[department] ?? view.ranks?.Police ?? [];
+  const ranks = view.ranks?.[String(player.department)] ?? view.ranks?.["1"] ?? [];
   const rank = document.getElementById("rank");
   rank.replaceChildren(...ranks.map((name, index) => {
     const option = el("option", { text: `${index + 1} · ${name}` });

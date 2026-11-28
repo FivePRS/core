@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using FivePRS.Core.Models;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 
 namespace FivePRS.Core.Config
 {
     public sealed class FrameworkJob
     {
-        [JsonConverter(typeof(StringEnumConverter))]
+        [JsonConverter(typeof(DepartmentConverter))]
         public Department Department { get; set; }
 
         public string? Agency { get; set; }
@@ -59,9 +58,13 @@ namespace FivePRS.Core.Config
         public FrameworkJobMatch? Resolve(string? job, int grade, Func<Department, int> rankCount)
         {
             if (string.IsNullOrWhiteSpace(job) || !TryFindJob(job!, out var name, out var mapping)) return null;
-            if (mapping.Department == Department.None) return null;
 
-            var count = Math.Max(1, rankCount(mapping.Department));
+            var department = mapping.Department;
+            if (department == Department.None && !string.IsNullOrWhiteSpace(mapping.Agency))
+                department = ConfigManager.Territories.FindAgency(mapping.Agency)?.Department ?? Department.None;
+            if (department == Department.None) return null;
+
+            var count = Math.Max(1, rankCount(department));
             var rank = mapping.Ranks is not null && mapping.Ranks.TryGetValue(grade.ToString(CultureInfo.InvariantCulture), out var mapped)
                 ? mapped
                 : grade + 1;
@@ -69,7 +72,7 @@ namespace FivePRS.Core.Config
             return new FrameworkJobMatch
             {
                 Job        = name,
-                Department = mapping.Department,
+                Department = department,
                 Agency     = string.IsNullOrWhiteSpace(mapping.Agency) ? null : mapping.Agency,
                 Rank       = Math.Min(Math.Max(rank, 1), count),
             };

@@ -220,12 +220,64 @@
 }
 
 .radar-plate-number {
-  padding: 0.071rem 0.429rem;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 5.143rem;
+  padding: 0.071rem 0.429rem 0.143rem;
+  border: 1px solid #94a3b8;
   border-radius: 0.286rem;
   background: #f8fafc;
-  color: #0f172a;
+  color: #1e3a8a;
   font-family: var(--font-mono);
   font-weight: 700;
+  line-height: 1.05;
+}
+
+.radar-plate-number small {
+  font-family: "Homemade Apple", cursive;
+  font-size: 0.429rem;
+  font-weight: 400;
+  color: #dc2626;
+}
+
+.radar-plate-number.yellow-black {
+  border-color: #a16207;
+  background: #facc15;
+  color: #111827;
+}
+
+.radar-plate-number.yellow-blue {
+  border-color: #a16207;
+  background: #facc15;
+  color: #1e3a8a;
+}
+
+.radar-plate-number.yankton {
+  color: #111827;
+}
+
+.radar-plate-number.yankton small {
+  font-family: var(--font-mono);
+  color: #1e3a8a;
+}
+
+.radar-plates.locked {
+  border-top-color: #92400e;
+}
+
+.radar-plates.locked::before {
+  content: "Plates locked";
+  align-self: flex-start;
+  padding: 0.036rem 0.357rem;
+  border: 1px solid #92400e;
+  border-radius: 0.214rem;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fbbf24;
+  font-size: 0.643rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .radar-plate-label,
@@ -331,6 +383,39 @@
   accent-color: var(--accent);
 }
 
+.radar-input {
+  flex: 1;
+  padding: 0.286rem 0.571rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.429rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.857rem;
+  text-transform: uppercase;
+}
+
+.radar-chips {
+  flex-wrap: wrap;
+  padding-left: 9rem;
+}
+
+.radar-chip {
+  padding: 0.143rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.786rem;
+  cursor: pointer;
+}
+
+.radar-chip:hover {
+  border-color: var(--red);
+  color: #fca5a5;
+}
+
 .radar-remote-hint {
   margin: 0.714rem 0 0;
   font-size: 0.786rem;
@@ -364,68 +449,65 @@
   color: #fff;
 }
 
-.radar-head {
-  display: flex;
-  align-items: center;
-  gap: 0.714rem;
-  margin-bottom: 0.571rem;
-  font-size: 0.786rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.radar-title {
-  font-weight: 700;
-  color: var(--text);
-}
-
-.radar-cell {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 0.286rem 0.571rem;
-  border-radius: 0.429rem;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.radar-cell-label {
-  font-size: 0.714rem;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.radar-digits {
-  font-family: var(--font-mono);
-  font-size: 1.571rem;
-  color: #fbbf24;
-}
-
 .lidar-hint {
   margin-left: auto;
-  text-transform: none;
-  letter-spacing: 0;
+  font-size: 0.714rem;
+  color: var(--muted);
 }
 
 .lidar.miss .lidar-hint {
   color: #fca5a5;
 }
 
-.lidar-readings {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.571rem;
+.lidar.locked .lidar-hint {
+  color: #4ade80;
 }
 
-.lidar-readings .radar-cell {
-  gap: 0.286rem;
+.lidar .radar-seg.fast {
+  font-size: 1.286rem;
 }
 
-.lidar-readings .radar-units {
-  font-size: 0.714rem;
-  color: var(--muted);
+.lidar-reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 4.5vh;
+  height: 4.5vh;
+  border: 2px solid rgba(255, 59, 48, 0.85);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0.5vh rgba(255, 59, 48, 0.5);
+  pointer-events: none;
 }
 
-.radar-digits.range {
-  color: #93c5fd;
+.lidar-reticle::before,
+.lidar-reticle::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 59, 48, 0.85);
+}
+
+.lidar-reticle::before {
+  top: 50%;
+  left: -1.2vh;
+  right: -1.2vh;
+  height: 1px;
+}
+
+.lidar-reticle::after {
+  left: 50%;
+  top: -1.2vh;
+  bottom: -1.2vh;
+  width: 1px;
+}
+
+.lidar-reticle span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.5vh;
+  height: 0.5vh;
+  border-radius: 50%;
+  background: #ff3b30;
+  transform: translate(-50%, -50%);
 }

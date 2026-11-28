@@ -2,6 +2,7 @@ using System;
 using CitizenFX.Core;
 using CitizenFX.Core.Native;
 using FivePRS.Core.Civilian;
+using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
 using FivePRS.Server.Database;
@@ -71,7 +72,7 @@ namespace FivePRS.Server
                         Notify(unit, $"~r~911 Call #{callId}~w~ | {callerName}: {text}");
                 }
 
-                SendEmergencyStatus(ServerId(player), $"~b~911~w~ | Your call #{callId} has been sent to {department}.");
+                SendEmergencyStatus(ServerId(player), $"~b~911~w~ | Your call #{callId} has been sent to {ConfigManager.DisplayName(department)}.");
             }
             catch (Exception ex)
             {

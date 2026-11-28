@@ -57,6 +57,10 @@ namespace FivePRS.Client.Terminal.Apps
                     RecordsPanel.RequestReports();
                     break;
 
+                case "clocks":
+                    RecordsPanel.RequestClocks();
+                    break;
+
                 case "reportSave":
                     RecordsPanel.SaveReport(data);
                     break;

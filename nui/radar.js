@@ -2,29 +2,57 @@ const radar = document.getElementById("radar");
 const lidar = document.getElementById("lidar");
 const remote = document.getElementById("radar-remote");
 const remoteBody = document.getElementById("radar-remote-body");
+const reticle = document.getElementById("lidar-reticle");
 
 const flagLabels = {
   stolen: "Stolen",
   warrant: "Warrant",
   unregistered: "Unregistered",
   suspended: "Suspended license",
+  watch: "Watch list",
 };
 
-const radarState = { operator: null, last: null, dragging: null, beep: 70 };
+const plateStyles = {
+  0: ["san-andreas", "San Andreas"],
+  1: ["yellow-black", ""],
+  2: ["yellow-blue", ""],
+  3: ["san-andreas", "San Andreas"],
+  4: ["san-andreas", "San Andreas"],
+  5: ["yankton", "North Yankton"],
+};
 
-function placeAboveMinimap(panel, anchor) {
+function plateTag(read) {
+  const [style, state] = plateStyles[read.style] ?? plateStyles[0];
+  return el("span", { className: `radar-plate-number ${style}` }, [
+    state ? el("small", { text: state }) : null,
+    el("span", { text: read.plate }),
+  ]);
+}
+
+const radarState = { operator: null, last: null, dragging: null, beep: 70, locks: "" };
+
+function passengerSounds(state) {
+  const locks = [state.front?.locked, state.rear?.locked, state.platesLocked].map(Boolean).join();
+  if (state.passenger && radarState.locks && locks !== radarState.locks) {
+    const added = locks.split(",").filter((value) => value === "true").length > radarState.locks.split(",").filter((value) => value === "true").length;
+    playSound(added ? "lock" : "unlock", state.audio?.beep);
+  }
+  radarState.locks = locks;
+}
+
+function placeBesideMinimap(panel, anchor) {
   if (!anchor) return;
+  const left = anchor.visible ? anchor.left + anchor.width : anchor.left;
   panel.style.top = "auto";
-  panel.style.left = `${(anchor.left * 100).toFixed(2)}vw`;
-  panel.style.bottom = anchor.visible ? `calc(${((1 - anchor.top) * 100).toFixed(2)}vh + 0.8vh)` : `${((1 - anchor.top - 0.18) * 100).toFixed(2)}vh`;
-  panel.style.width = `max(${(anchor.width * 100).toFixed(2)}vw, 18rem)`;
+  panel.style.left = anchor.visible ? `calc(${(left * 100).toFixed(2)}vw + 0.6vw)` : `${(left * 100).toFixed(2)}vw`;
+  panel.style.bottom = `${((1 - anchor.bottom) * 100).toFixed(2)}vh`;
 }
 
 function placeRadar(state) {
   const layout = radarState.operator ?? state.layout ?? {};
   const scale = (layout.scale ?? 100) / 100;
   if (layout.x === null || layout.x === undefined || layout.y === null || layout.y === undefined) {
-    placeAboveMinimap(radar, state.anchor);
+    placeBesideMinimap(radar, state.anchor);
     radar.style.transformOrigin = "bottom left";
   } else {
     radar.style.bottom = "auto";
@@ -105,7 +133,7 @@ function plateLine(label, read) {
 
   return [
     el("span", { className: "radar-plate-label", text: label }),
-    el("span", { className: "radar-plate-number", text: read.plate }),
+    plateTag(read),
     el("span", { className: "radar-plate-model", text: read.model ?? "" }),
     ...status,
   ];
@@ -180,6 +208,7 @@ screens.radar = {
   show(state) {
     radarState.last = state;
     radarState.beep = state.audio?.beep ?? radarState.beep;
+    passengerSounds(state);
     radar.hidden = false;
     if (!radarState.dragging) placeRadar(state);
 
@@ -190,7 +219,9 @@ screens.radar = {
     renderAntenna(antennas.rear, state.rear);
     radar.classList.toggle("alert", Boolean(state.front?.alert || state.rear?.alert));
 
-    document.getElementById("radar-plates").hidden = !state.plateReader;
+    const plates = document.getElementById("radar-plates");
+    plates.hidden = !state.plateReader;
+    plates.classList.toggle("locked", Boolean(state.platesLocked));
     const front = document.getElementById("radar-plate-front");
     const rear = document.getElementById("radar-plate-rear");
     front.replaceChildren(...plateLine("Front", state.plates?.front));
@@ -203,6 +234,7 @@ screens.radar = {
   hide() {
     radar.hidden = true;
     radarState.last = null;
+    radarState.locks = "";
     updateDoppler(null);
     screens.radar.closeRemote();
   },
@@ -262,9 +294,47 @@ function antennaControls(name, label) {
   ]);
 }
 
+function watchControls() {
+  const operator = radarState.operator;
+  const input = el("input", { className: "radar-input" });
+  Object.assign(input, { type: "text", maxLength: 8, placeholder: "Plate" });
+  const add = () => {
+    const plate = input.value.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 8);
+    if (!plate || operator.watch.includes(plate) || operator.watch.length >= 25) return;
+    operator.watch = [...operator.watch, plate];
+    saveOperator();
+    renderRemote();
+  };
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") event.stopPropagation();
+    if (event.key === "Enter") add();
+  });
+
+  const chips = operator.watch.map((plate) => {
+    const chip = el("button", { className: "radar-chip", text: `${plate} ×` });
+    chip.type = "button";
+    chip.addEventListener("click", () => {
+      operator.watch = operator.watch.filter((entry) => entry !== plate);
+      saveOperator();
+      renderRemote();
+    });
+    return chip;
+  });
+
+  return [
+    el("div", { className: "radar-remote-row" }, [
+      el("span", { className: "radar-remote-label", text: "Watch list" }),
+      input,
+      toggleButton("Add", false, add),
+    ]),
+    chips.length ? el("div", { className: "radar-remote-row radar-chips" }, chips) : null,
+  ];
+}
+
 function renderRemote() {
   const operator = radarState.operator;
   if (!operator) return;
+  operator.watch = operator.watch ?? [];
   const units = radarState.last?.units ?? "";
   const changeLimit = (delta) => {
     operator.fastLimit = Math.max(0, Math.min(250, operator.fastLimit + delta));
@@ -272,10 +342,10 @@ function renderRemote() {
     renderRemote();
   };
 
+  const driver = !radarState.last?.passenger;
   remoteBody.replaceChildren(
-    antennaControls("front", "Front antenna"),
-    antennaControls("rear", "Rear antenna"),
-    el("div", { className: "radar-remote-row" }, [
+    ...(driver ? [antennaControls("front", "Front antenna"), antennaControls("rear", "Rear antenna")] : []),
+    driver ? el("div", { className: "radar-remote-row" }, [
       el("span", { className: "radar-remote-label", text: "Fast limit" }),
       toggleButton("−5", false, () => changeLimit(-5)),
       el("span", { className: "radar-remote-value wide", text: operator.fastLimit ? `${operator.fastLimit} ${units}` : "Off" }),
@@ -285,7 +355,7 @@ function renderRemote() {
         saveOperator();
         renderRemote();
       }),
-    ]),
+    ]) : el("p", { className: "radar-remote-hint", text: "The driver sets the antennas, fast limit and watch list. Your lock keys lock the driver's radar." }),
     slider("Doppler volume", operator.doppler, 0, 100, 5, (value) => {
       operator.doppler = value;
       if (radarState.last) updateDoppler({ ...radarState.last, audio: { doppler: value } });
@@ -299,7 +369,7 @@ function renderRemote() {
     }),
     el("div", { className: "radar-remote-row" }, [
       el("span", { className: "radar-remote-label", text: "Position" }),
-      toggleButton("Above the minimap", operator.x === null || operator.x === undefined, () => {
+      toggleButton("Next to the minimap", operator.x === null || operator.x === undefined, () => {
         operator.x = null;
         operator.y = null;
         saveOperator();
@@ -307,6 +377,7 @@ function renderRemote() {
       }),
       toggleButton("Test beep", false, () => playSound("lock", operator.beep)),
     ]),
+    ...(driver ? watchControls().filter(Boolean) : []),
   );
 }
 
@@ -341,27 +412,32 @@ radar.addEventListener("pointerup", () => {
 screens.lidar = {
   show(state) {
     lidar.hidden = false;
-    placeAboveMinimap(lidar, state.anchor);
-    lidar.classList.remove("miss");
+    placeBesideMinimap(lidar, state.anchor);
+    lidar.classList.remove("miss", "locked");
     setText("lidar-units", state.units);
-    setText("lidar-speed", "---");
-    setText("lidar-distance", "---");
+    setText("lidar-speed", segments(null));
+    setText("lidar-distance", segments(null, 4));
     setText("lidar-distance-units", "");
     setText("lidar-hint", "Aim and fire to measure");
   },
+  aim(state) {
+    reticle.hidden = !state.aiming;
+  },
   reading(state) {
     lidar.classList.toggle("miss", Boolean(state.miss));
+    lidar.classList.toggle("locked", !state.miss);
     playSound(state.miss ? "miss" : "lidar", radarState.beep);
     if (state.miss) {
       setText("lidar-hint", "No vehicle in your sights");
       return;
     }
     setText("lidar-hint", "Locked");
-    setText("lidar-speed", String(state.speed));
-    setText("lidar-distance", String(state.distance));
+    setText("lidar-speed", segments(state.speed));
+    setText("lidar-distance", segments(state.distance, 4));
     setText("lidar-distance-units", state.distanceUnits);
   },
   hide() {
     lidar.hidden = true;
+    reticle.hidden = true;
   },
 };

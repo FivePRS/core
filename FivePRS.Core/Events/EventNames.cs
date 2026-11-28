@@ -18,6 +18,8 @@ namespace FivePRS.Core.Events
         public const string ClientStopResult        = "FivePRS:Client:StopResult";
         public const string ClientReports           = "FivePRS:Client:Reports";
         public const string ClientPlateRead         = "FivePRS:Client:PlateRead";
+        public const string ClientRadarControl      = "FivePRS:Client:RadarControl";
+        public const string ClientSpeedClocks       = "FivePRS:Client:SpeedClocks";
         public const string ClientPlayerDowned      = "FivePRS:Client:PlayerDowned";
         public const string ClientDownedPlayers     = "FivePRS:Client:DownedPlayers";
         public const string ClientRevived           = "FivePRS:Client:Revived";
@@ -76,6 +78,9 @@ namespace FivePRS.Core.Events
         public const string ServerRunPlate          = "FivePRS:Server:RunPlate";
         public const string ServerRunPerson         = "FivePRS:Server:RunPerson";
         public const string ServerPlateRead         = "FivePRS:Server:PlateRead";
+        public const string ServerRadarControl      = "FivePRS:Server:RadarControl";
+        public const string ServerSpeedClock        = "FivePRS:Server:SpeedClock";
+        public const string ServerSpeedClocksRequest = "FivePRS:Server:SpeedClocksRequest";
         public const string ServerReportDraft       = "FivePRS:Server:ReportDraft";
         public const string ServerReportsRequest    = "FivePRS:Server:ReportsRequest";
         public const string ServerReportSave        = "FivePRS:Server:ReportSave";
@@ -102,5 +107,6 @@ namespace FivePRS.Core.Events
         public const string LocalSuspectCuffed      = "FivePRS:Local:SuspectCuffed";
         public const string LocalSuspectUncuffed    = "FivePRS:Local:SuspectUncuffed";
         public const string LocalSuspectEscorted    = "FivePRS:Local:SuspectEscorted";
+        public const string LocalSuspectBooked      = "FivePRS:Local:SuspectBooked";
     }
 }

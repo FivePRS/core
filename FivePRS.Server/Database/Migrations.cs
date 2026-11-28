@@ -250,6 +250,37 @@ namespace FivePRS.Server.Database
                     "CREATE UNIQUE INDEX `idx_fiveprs_characters_external` ON `fiveprs_characters` (`external_id`)")),
             new Migration(5, "Fine payments",
                 new AddColumnStep("fiveprs_records", "fine_status", "INTEGER NOT NULL DEFAULT 0", "TINYINT UNSIGNED NOT NULL DEFAULT 0")),
+            new Migration(6, "Speed clocks",
+                Sql(@"CREATE TABLE IF NOT EXISTS fiveprs_speed_clocks (
+                        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                        officer_license TEXT    NOT NULL,
+                        officer_name    TEXT    NOT NULL,
+                        source          INTEGER NOT NULL,
+                        speed           INTEGER NOT NULL,
+                        fast            INTEGER NULL,
+                        units           TEXT    NOT NULL,
+                        distance        INTEGER NULL,
+                        plate           TEXT    NULL,
+                        model           TEXT    NULL,
+                        location        TEXT    NOT NULL,
+                        created_at      TEXT    NOT NULL);
+                    CREATE INDEX IF NOT EXISTS idx_fiveprs_speed_clocks_officer ON fiveprs_speed_clocks(officer_license, created_at)",
+                    @"CREATE TABLE IF NOT EXISTS `fiveprs_speed_clocks` (
+                        `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                        `officer_license` VARCHAR(60)       NOT NULL,
+                        `officer_name`    VARCHAR(100)      NOT NULL,
+                        `source`          TINYINT UNSIGNED  NOT NULL,
+                        `speed`           SMALLINT UNSIGNED NOT NULL,
+                        `fast`            SMALLINT UNSIGNED NULL,
+                        `units`           VARCHAR(4)        NOT NULL,
+                        `distance`        SMALLINT UNSIGNED NULL,
+                        `plate`           VARCHAR(8)        NULL,
+                        `model`           VARCHAR(40)       NULL,
+                        `location`        VARCHAR(80)       NOT NULL,
+                        `created_at`      DATETIME(6)       NOT NULL,
+                        PRIMARY KEY (`id`),
+                        KEY `idx_fiveprs_speed_clocks_officer` (`officer_license`, `created_at`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci")),
         };
 
         private static SqlStep Sql(string sqlite, string mySql) => new SqlStep(sqlite, mySql);

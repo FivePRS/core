@@ -128,11 +128,11 @@ namespace FivePRS.Server
 
             if (granted)
             {
-                Notify(target, $"~g~Roster~w~ | You can now join {department}.");
+                Notify(target, $"~g~Roster~w~ | You can now join {ConfigManager.DisplayName(department)}.");
                 return;
             }
 
-            Notify(target, $"~o~Roster~w~ | You were removed from {department}.");
+            Notify(target, $"~o~Roster~w~ | You were removed from {ConfigManager.DisplayName(department)}.");
 
             if (TryGetCached(target, out _, out var data) && data.IsOnDuty && data.Department == department &&
                 !_permissions.CanJoinDepartment(target.Handle, department))

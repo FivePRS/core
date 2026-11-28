@@ -40,6 +40,8 @@ namespace FivePRS.Police.Callouts
             "a_f_y_scdressy_01",
         };
 
+        private const float SpotDistance = 30f;
+
         private readonly Random  _rng = new();
         private readonly Vector3 _storePosition;
         private readonly string  _suspectModelName;
@@ -71,6 +73,8 @@ namespace FivePRS.Police.Callouts
             blip.IsShortRange  = false;
             blip.ShowRoute     = true;
 
+            await WaitForArrivalAsync(_storePosition, SpawnDistance, ct);
+
             var model = new Model(_suspectModelName);
             if (!await model.Request(7_000))
             {
@@ -90,7 +94,17 @@ namespace FivePRS.Police.Callouts
                 return;
             }
 
-            ClientBrain.ShowNotification($"~b~{Data.Name}~w~ | Suspect spotted, ~r~pursue on foot~w~.");
+            _suspect.BlockPermanentEvents = true;
+            _suspect.Task.WanderAround(_storePosition, 8f);
+            blip.ShowRoute = false;
+
+            ClientBrain.ShowNotification($"~b~{Data.Name}~w~ | Suspect is still near the store. Find them.");
+
+            if (!await WaitUntilWitnessedAsync(_suspect, ct, SpotDistance))
+            {
+                CalloutFailed();
+                return;
+            }
 
             await FootPursuitAsync(_suspect, catchDistM: 3.0f, escapeDistM: 300.0f, ct);
         }

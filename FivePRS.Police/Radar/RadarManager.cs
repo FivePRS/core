@@ -28,6 +28,9 @@ namespace FivePRS.Police.Radar
         private const float MovingSpeed = 1f;
         private const float TurnErrorDegrees = 7f;
         private const string Subject = "~b~ALPR";
+        private const string WatchFlag = "watch";
+        private const string SharedKey = "fiveprsRadar";
+        private const int DriverSeat = -1;
         private const string OperatorCallback = "radarOperator";
         private const string RemoteClosedCallback = "radarRemoteClosed";
 
@@ -39,6 +42,7 @@ namespace FivePRS.Police.Radar
             [PlateFlag.Warrant]      = "Owner has a warrant",
             [PlateFlag.Unregistered] = "Unregistered",
             [PlateFlag.Suspended]    = "Owner's license suspended",
+            [WatchFlag]              = "On your watch list",
         };
 
         private sealed class Reading
@@ -47,6 +51,7 @@ namespace FivePRS.Police.Radar
             public int? Fast { get; set; }
             public string? Direction { get; set; }
             public bool Error { get; set; }
+            public int Vehicle { get; set; }
         }
 
         private sealed class Antenna
@@ -69,6 +74,8 @@ namespace FivePRS.Police.Radar
             public string? Model { get; set; }
             public List<string> Flags { get; set; } = new();
             public bool Checked { get; set; }
+            public bool Watched { get; set; }
+            public int Style { get; set; }
         }
 
         private readonly Dictionary<string, int> _recentPlates = new();
@@ -81,6 +88,10 @@ namespace FivePRS.Police.Radar
         private bool _on;
         private bool _shown;
         private bool _remoteOpen;
+        private bool _platesLocked;
+        private bool _viewing;
+        private Vehicle? _sharedVehicle;
+        private string _sharedPayload = string.Empty;
         private float? _lastHeading;
         private int _nextPlateScan;
         private string _lastPayload = string.Empty;
@@ -95,6 +106,8 @@ namespace FivePRS.Police.Radar
             API.RegisterKeyMapping(KeyCommands.RadarRearLock, "FivePRS: Lock rear radar antenna", "keyboard", "U");
             API.RegisterCommand(KeyCommands.RadarRemote, new Action<int, List<object>, string>((_, __, ___) => OpenRemote()), false);
             API.RegisterKeyMapping(KeyCommands.RadarRemote, "FivePRS: Radar operator menu", "keyboard", "F9");
+            API.RegisterCommand(KeyCommands.PlateLock, new Action<int, List<object>, string>((_, __, ___) => TogglePlateLock()), false);
+            API.RegisterKeyMapping(KeyCommands.PlateLock, "FivePRS: Lock plate reader", "keyboard", "O");
 
             API.RegisterNuiCallbackType(OperatorCallback);
             EventHandlers[$"__cfx_nui:{OperatorCallback}"] += new Action<IDictionary<string, object>, CallbackDelegate>(OnOperatorChanged);
@@ -106,6 +119,7 @@ namespace FivePRS.Police.Radar
             });
 
             EventHandlers[EventNames.ClientPlateRead] += new Action<string>(OnPlateRead);
+            EventHandlers[EventNames.ClientRadarControl] += new Action<string>(OnRemoteControl);
             EventHandlers["onClientResourceStop"] += new Action<string>(name =>
             {
                 if (name != API.GetCurrentResourceName()) return;
@@ -125,6 +139,11 @@ namespace FivePRS.Police.Radar
         private void Toggle()
         {
             if (!Settings.Enabled) return;
+            if (_viewing || (PatrolCar() is { } car && !IsDriver(car)))
+            {
+                ClientBrain.ShowNotification("The driver turns the radar on and off.", "~b~Radar");
+                return;
+            }
             if (!OnDutyAsPolice || PatrolCar() is null)
             {
                 ClientBrain.ShowNotification("The radar works from a patrol car while you're on duty with Police.", "~b~Radar");
@@ -134,6 +153,7 @@ namespace FivePRS.Police.Radar
             _on = !_on;
             _front.Locked = false;
             _rear.Locked = false;
+            _platesLocked = false;
             if (!_on)
             {
                 CloseRemote();
@@ -143,16 +163,43 @@ namespace FivePRS.Police.Radar
 
         private void ToggleLock(Antenna antenna)
         {
+            if (_viewing)
+            {
+                ClientEvents.TriggerServer(EventNames.ServerRadarControl, antenna.Name);
+                return;
+            }
             if (!_on || !_shown) return;
             antenna.Locked = !antenna.Locked;
             Sound(antenna.Locked ? "lock" : "unlock");
+            if (antenna.Locked) Clock(antenna);
             Send(true);
+        }
+
+        private void TogglePlateLock()
+        {
+            if (_viewing)
+            {
+                ClientEvents.TriggerServer(EventNames.ServerRadarControl, "plates");
+                return;
+            }
+            if (!_on || !_shown || !Settings.PlateReader) return;
+            _platesLocked = !_platesLocked;
+            Sound(_platesLocked ? "lock" : "unlock");
+            Send(true);
+        }
+
+        private void OnRemoteControl(string control)
+        {
+            if (!_on || !_shown) return;
+            if (control == "front") ToggleLock(_front);
+            else if (control == "rear") ToggleLock(_rear);
+            else if (control == "plates") TogglePlateLock();
         }
 
         private void OpenRemote()
         {
             if (!Settings.Enabled) return;
-            if (!_on)
+            if (!_on && !_viewing)
             {
                 ClientBrain.ShowNotification("Turn the radar on first.", "~b~Radar");
                 return;
@@ -183,6 +230,19 @@ namespace FivePRS.Police.Radar
             callback("ok");
         }
 
+        private static bool IsDriver(Vehicle vehicle) => API.GetPedInVehicleSeat(vehicle.Handle, DriverSeat) == Game.PlayerPed.Handle;
+
+        private static bool HasPlayerPassenger(Vehicle vehicle)
+        {
+            var seats = API.GetVehicleMaxNumberOfPassengers(vehicle.Handle);
+            for (var seat = 0; seat < seats; seat++)
+            {
+                var ped = API.GetPedInVehicleSeat(vehicle.Handle, seat);
+                if (ped != 0 && ped != Game.PlayerPed.Handle && API.IsPedAPlayer(ped)) return true;
+            }
+            return false;
+        }
+
         private static Vehicle? PatrolCar()
         {
             var vehicle = Game.PlayerPed.CurrentVehicle;
@@ -194,6 +254,24 @@ namespace FivePRS.Police.Radar
             await Delay(UpdateMs);
 
             var vehicle = PatrolCar();
+            if (vehicle is not null && Settings.Enabled && OnDutyAsPolice && !IsDriver(vehicle))
+            {
+                if (_on)
+                {
+                    _on = false;
+                    Hide();
+                }
+                ShowShared(vehicle);
+                return;
+            }
+
+            if (_viewing)
+            {
+                _viewing = false;
+                CloseRemote();
+                Hide();
+            }
+
             if (!_on || !Settings.Enabled || !OnDutyAsPolice || vehicle is null)
             {
                 if (_on && (!OnDutyAsPolice || vehicle is null))
@@ -210,7 +288,7 @@ namespace FivePRS.Police.Radar
             Update(_rear, Operator.Rear, vehicle, error);
 
             var now = API.GetGameTimer();
-            if (Settings.PlateReader && now >= _nextPlateScan)
+            if (Settings.PlateReader && !_platesLocked && now >= _nextPlateScan)
             {
                 _nextPlateScan = now + PlateScanMs;
                 ScanPlate(vehicle, "front", now);
@@ -246,7 +324,16 @@ namespace FivePRS.Police.Radar
             {
                 antenna.Locked = true;
                 Sound("fast");
+                Clock(antenna);
             }
+        }
+
+        private static void Clock(Antenna antenna)
+        {
+            var reading = antenna.Reading;
+            if (reading.Error || reading.Target is not { } speed) return;
+            var source = antenna.Sign > 0f ? SpeedClockSource.FrontRadar : SpeedClockSource.RearRadar;
+            SpeedClocks.Record(source, speed, reading.Fast, null, reading.Vehicle);
         }
 
         private static Reading Measure(Vehicle own, float sign, string mode)
@@ -281,6 +368,7 @@ namespace FivePRS.Police.Radar
                     closest = distance;
                     targetSpeed = speed;
                     reading.Target = Settings.ToDisplaySpeed(speed);
+                    reading.Vehicle = vehicle.Handle;
                     reading.Direction = Vector3.Dot(velocity - ownVelocity, offset) < 0f ? "approach" : "recede";
                 }
                 if (speed > fastest) fastest = speed;
@@ -322,8 +410,27 @@ namespace FivePRS.Police.Radar
             if (_recentPlates.TryGetValue(plate, out var seen) && now - seen < PlateMemoryMs) return;
 
             _recentPlates[plate] = now;
-            _reads[plate] = new PlateRead { Plate = plate, Model = StreetIdentity.VehicleName(nearest) };
+            var read = new PlateRead
+            {
+                Plate   = plate,
+                Model   = StreetIdentity.VehicleName(nearest),
+                Style   = API.GetVehicleNumberPlateTextIndex(nearest.Handle),
+                Watched = Operator.Watching(plate),
+            };
+            _reads[plate] = read;
+            if (read.Watched)
+            {
+                read.Flags.Add(WatchFlag);
+                Alert(read);
+            }
             ClientEvents.TriggerServer(EventNames.ServerPlateRead, plate);
+        }
+
+        private void Alert(PlateRead read)
+        {
+            var reasons = string.Join(" · ", read.Flags.Select(flag => FlagNames.TryGetValue(flag, out var name) ? name : flag));
+            ClientBrain.ShowNotification($"~r~HIT~w~ {read.Plate} · {read.Model}~n~{reasons}", Subject);
+            Sound("hit");
         }
 
         private void Forget(int now)
@@ -344,23 +451,19 @@ namespace FivePRS.Police.Radar
             if (key is null) return;
 
             var read = _reads[key];
-            read.Flags = check.Flags;
+            read.Flags = check.Flags.ToList();
+            if (read.Watched) read.Flags.Add(WatchFlag);
             read.Checked = true;
             if (!string.IsNullOrEmpty(check.Model) && check.Model != "Unknown") read.Model = check.Model;
 
-            if (read.Flags.Count > 0)
-            {
-                var reasons = string.Join(" · ", read.Flags.Select(flag => FlagNames.TryGetValue(flag, out var name) ? name : flag));
-                ClientBrain.ShowNotification($"~r~HIT~w~ {read.Plate} · {read.Model}~n~{reasons}", Subject);
-                Sound("hit");
-            }
+            if (check.Flags.Count > 0) Alert(read);
             Send(true);
         }
 
         private object? PlatePayload(string direction)
         {
             if (!_plateDirection.TryGetValue(direction, out var plate) || !_reads.TryGetValue(plate, out var read)) return null;
-            return new { read.Plate, read.Model, read.Flags, read.Checked };
+            return new { read.Plate, read.Model, read.Flags, read.Checked, read.Style };
         }
 
         private object AntennaPayload(Antenna antenna, RadarAntennaSetup setup)
@@ -393,13 +496,66 @@ namespace FivePRS.Police.Radar
                 op.FastLimit,
                 op.FastLock,
                 PlateReader = Settings.PlateReader,
+                PlatesLocked = _platesLocked,
                 Anchor      = HudAnchor.Minimap(),
                 Layout      = new { op.X, op.Y, op.Scale },
                 Audio       = new { op.Doppler, op.Beep },
                 Plates      = new { Front = PlatePayload("front"), Rear = PlatePayload("rear") },
             }, JsonSettings);
 
+            if (vehicle is not null) Share(vehicle, payload);
             if (!force && _shown && payload == _lastPayload) return;
+            _lastPayload = payload;
+            _shown = true;
+            API.SendNuiMessage("{\"screen\":\"radar\",\"type\":\"show\",\"payload\":" + payload + "}");
+        }
+
+        private void Share(Vehicle vehicle, string payload)
+        {
+            if (!HasPlayerPassenger(vehicle))
+            {
+                StopSharing();
+                return;
+            }
+
+            if (_sharedVehicle?.Handle == vehicle.Handle && payload == _sharedPayload) return;
+            _sharedVehicle = vehicle;
+            _sharedPayload = payload;
+            vehicle.State.Set(SharedKey, payload, true);
+        }
+
+        private void StopSharing()
+        {
+            if (_sharedVehicle is null) return;
+            if (_sharedVehicle.Exists()) _sharedVehicle.State.Set(SharedKey, null, true);
+            _sharedVehicle = null;
+            _sharedPayload = string.Empty;
+        }
+
+        private void ShowShared(Vehicle vehicle)
+        {
+            object? raw = vehicle.State.Get(SharedKey);
+            var shared = raw as string;
+            if (string.IsNullOrEmpty(shared))
+            {
+                if (!_viewing) return;
+                _viewing = false;
+                CloseRemote();
+                Hide();
+                return;
+            }
+
+            var state = JObject.Parse(shared!);
+            var op = Operator;
+            var serializer = JsonSerializer.Create(JsonSettings);
+            state["layout"] = JObject.FromObject(new { op.X, op.Y, op.Scale }, serializer);
+            state["audio"] = JObject.FromObject(new { op.Doppler, op.Beep }, serializer);
+            state["anchor"] = JObject.FromObject(HudAnchor.Minimap());
+            state["passenger"] = true;
+
+            _viewing = true;
+            var payload = state.ToString(Formatting.None);
+            if (_shown && payload == _lastPayload) return;
             _lastPayload = payload;
             _shown = true;
             API.SendNuiMessage("{\"screen\":\"radar\",\"type\":\"show\",\"payload\":" + payload + "}");
@@ -411,9 +567,11 @@ namespace FivePRS.Police.Radar
         private void Hide()
         {
             _lastHeading = null;
+            StopSharing();
             if (!_shown) return;
             _shown = false;
             _lastPayload = string.Empty;
+            _platesLocked = false;
             _plateDirection.Clear();
             API.SendNuiMessage("{\"screen\":\"radar\",\"type\":\"hide\"}");
         }

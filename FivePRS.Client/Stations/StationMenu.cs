@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CitizenFX.Core;
 using FivePRS.Client.Agency;
 using FivePRS.Client.App;
+using FivePRS.Client.Arrest;
 using FivePRS.Client.Appearance;
 using FivePRS.Client.Loadout;
 using FivePRS.Client.Menu;
@@ -47,16 +48,8 @@ namespace FivePRS.Client.Stations
             }, IconFor(station.Department));
         }
 
-        private static string IconFor(Department department)
-        {
-            var icons = ConfigManager.Settings.Branding.Departments;
-            return department switch
-            {
-                Department.EMS  => icons.Ems,
-                Department.Fire => icons.Fire,
-                _               => icons.Police,
-            };
-        }
+        private static string IconFor(Department department) =>
+            ConfigManager.IconFor(department == Department.None ? Department.Police : department);
 
         private static MenuPage PageFor(StationDef station, StationPoint point) => point switch
         {
@@ -72,6 +65,22 @@ namespace FivePRS.Client.Stations
 
             foreach (var point in GearPoints.Where(p => !StationService.HasOwnPoint(station, p)))
                 page.Items.Add(new MenuItem { Label = point.ToString(), Submenu = () => PageFor(station, point) });
+
+            if (ArrestManager.HasCustody)
+            {
+                var problem = ArrestManager.BookingProblem();
+                page.Items.Add(new MenuItem
+                {
+                    Label    = "Book suspect",
+                    Detail   = problem,
+                    Disabled = problem is not null,
+                    Select   = async () =>
+                    {
+                        CompactMenu.Close();
+                        await ArrestManager.BookAsync(station.Name);
+                    },
+                });
+            }
 
             page.Items.Add(new MenuItem
             {

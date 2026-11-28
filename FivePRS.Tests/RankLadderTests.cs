@@ -9,6 +9,7 @@ using Xunit;
 
 namespace FivePRS.Tests
 {
+    [Collection(ConfigCollection.Name)]
     public class RankLadderTests : IDisposable
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), $"fiveprs-config-{Guid.NewGuid():N}");

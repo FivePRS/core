@@ -21,6 +21,7 @@ namespace FivePRS.Client.Arrest
 
         public const float CuffRangeM    = 2.5f;
         public const float EscortRangeM  = 5.0f;
+        public const float BookRangeM    = 5.0f;
 
         private const string CuffAnimDict = "mp_arresting";
         private const string CuffAnimClip = "idle";
@@ -174,9 +175,84 @@ namespace FivePRS.Client.Arrest
             State = ArrestState.Escorted;
 
             ClientBrain.ShowNotification("~g~Suspect secured in vehicle.");
+            ClientBrain.ShowHelp($"Drive to a station. On foot beside the vehicle, press {Binds.Escort} to take the suspect out.", 6_000);
             ClientEvents.TriggerLocal(EventNames.LocalSuspectEscorted, suspect.Handle, vehicle.Handle);
 
             Log.Debug($"Suspect placed in vehicle {vehicle.Handle}.");
+            return true;
+        }
+
+        public static async Task<bool> TakeOutOfVehicleAsync()
+        {
+            if (!IsEscorted || CuffedPed is null || !CuffedPed.Exists()) return false;
+
+            var suspect = CuffedPed;
+            var vehicle = suspect.CurrentVehicle;
+            if (vehicle is null || !vehicle.Exists())
+            {
+                State = ArrestState.Cuffed;
+                StartFollowTask(suspect);
+                return true;
+            }
+
+            var distance = Vector3.Distance(Game.PlayerPed.Position, vehicle.Position);
+            if (distance > EscortRangeM)
+            {
+                ClientBrain.ShowNotification($"~r~Too far from the vehicle~w~ ({distance:F0}m). Get within ~w~{EscortRangeM}m~r~ first.");
+                return false;
+            }
+
+            suspect.Task.ClearAll();
+            API.TaskLeaveVehicle(suspect.Handle, vehicle.Handle, 0);
+            for (var i = 0; i < 30 && suspect.Exists() && suspect.IsInVehicle(); i++)
+                await BaseScript.Delay(100);
+
+            if (suspect.Exists() && suspect.IsInVehicle())
+                API.TaskLeaveVehicle(suspect.Handle, vehicle.Handle, 16);
+
+            await BaseScript.Delay(300);
+            if (!suspect.Exists()) return false;
+
+            State = ArrestState.Cuffed;
+            await ApplyCuffedAnimationAsync(suspect);
+            StartFollowTask(suspect);
+
+            ClientBrain.ShowNotification("~g~Suspect out of the vehicle.");
+            return true;
+        }
+
+        public static string? BookingProblem()
+        {
+            if (CuffedPed is null || !CuffedPed.Exists()) return "No suspect in custody";
+            if (IsEscorted) return $"Take the suspect out of the vehicle ({Binds.Escort})";
+            if (Vector3.Distance(Game.PlayerPed.Position, CuffedPed.Position) > BookRangeM) return "Bring the suspect closer";
+            return null;
+        }
+
+        public static async Task<bool> BookAsync(string location)
+        {
+            var problem = BookingProblem();
+            if (problem is not null)
+            {
+                ClientBrain.ShowNotification($"~r~{problem}.");
+                return false;
+            }
+
+            var suspect = CuffedPed!;
+            var handle  = suspect.Handle;
+
+            CuffedPed = null;
+            State     = ArrestState.None;
+            _registeredSuspects.Remove(handle);
+
+            API.NetworkFadeOutEntity(handle, false, true);
+            await BaseScript.Delay(1_000);
+            if (suspect.Exists()) suspect.Delete();
+
+            ClientBrain.ShowNotification($"~g~Suspect booked~w~ at {location}.");
+            ClientEvents.TriggerLocal(EventNames.LocalSuspectBooked, handle, location);
+
+            Log.Debug($"Suspect {handle} booked at {location}.");
             return true;
         }
 
@@ -226,8 +302,8 @@ namespace FivePRS.Client.Arrest
                 blendInSpeed:  8f,
                 blendOutSpeed: -8f,
                 duration:      -1,
-                flags:         AnimationFlags.Loop | AnimationFlags.StayInEndFrame,
-                playbackRate:  0f);
+                flags:         AnimationFlags.Loop | AnimationFlags.UpperBodyOnly | AnimationFlags.AllowRotation,
+                playbackRate:  1f);
         }
 
         internal static void ClearCuffedState()

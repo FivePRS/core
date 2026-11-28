@@ -100,8 +100,9 @@ namespace FivePRS.Client.App
                 .Select(d => new
                 {
                     Id       = (int)d,
-                    Name     = d.ToString(),
-                    Agencies = map.AgenciesFor(d).Select(a => new { a.Id, a.Name, a.CallsignPrefix }).ToList(),
+                    Name     = ConfigManager.DisplayName(d),
+                    Key      = ConfigManager.ConfigName(d),
+                    Agencies = map.AgenciesFor(d).Select(a => new { a.Id, a.Name, a.CallsignPrefix, HasIcon = !string.IsNullOrWhiteSpace(a.Icon) }).ToList(),
                     Stations = ConfigManager.Stations.For(d, null)
                         .Select(s => new { s.Id, s.Name, s.Agencies, Distance = (int)StationService.DistanceTo(s) })
                         .OrderBy(s => s.Distance)
@@ -122,16 +123,18 @@ namespace FivePRS.Client.App
                 XpToNext          = profile.Ladder().XpToNext(profile.Rank),
                 profile.IsOnDuty,
                 DepartmentId      = (int)profile.Department,
-                Department        = profile.Department.ToString(),
+                Department        = ConfigManager.DisplayName(profile.Department),
+                DepartmentKey     = ConfigManager.ConfigName(profile.Department),
                 AgencyId          = profile.Agency,
                 profile.Callsign,
                 CallsignMaxLength = Callsign.MaxLength,
-                Icons             = ConfigManager.Settings.Branding.Departments,
+                Icons             = ConfigManager.Icons(),
                 Departments       = departments,
                 Unit              = unit is null ? null : new
                 {
                     unit.Callsign,
-                    Agency = map.FindAgency(unit.Agency)?.Name ?? unit.Department.ToString(),
+                    Agency   = map.FindAgency(unit.Agency)?.Name ?? ConfigManager.DisplayName(unit.Department),
+                    AgencyId = unit.Agency,
                 },
             };
         }

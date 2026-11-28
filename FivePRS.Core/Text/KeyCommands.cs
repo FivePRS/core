@@ -17,6 +17,7 @@ namespace FivePRS.Core.Text
         public const string RadarLock   = "fiveprs_radarlock";
         public const string RadarRearLock = "fiveprs_radar_rearlock";
         public const string RadarRemote = "fiveprs_radar_remote";
+        public const string PlateLock   = "fiveprs_platelock";
         public const string Lidar       = "fiveprs_lidar";
     }
 }

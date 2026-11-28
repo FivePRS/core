@@ -32,6 +32,7 @@ namespace FivePRS.Server.Database
 
         public PhotoStore Photos { get; private set; } = null!;
         public ReportStore Reports { get; private set; } = null!;
+        public SpeedClockStore SpeedClocks { get; private set; } = null!;
 
         public PositionStore Positions { get; private set; } = null!;
 
@@ -93,6 +94,7 @@ namespace FivePRS.Server.Database
             Preferences = new PreferencesStore(_provider);
             Photos      = new PhotoStore(_provider);
             Reports     = new ReportStore(_provider);
+            SpeedClocks = new SpeedClockStore(_provider);
             Positions   = new PositionStore(_provider);
 
             IsReady = true;

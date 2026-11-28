@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using FivePRS.Core.Models;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 
 namespace FivePRS.Core.Config
 {
@@ -26,7 +25,7 @@ namespace FivePRS.Core.Config
         public string Name { get; set; } = string.Empty;
 
         [JsonProperty("department")]
-        [JsonConverter(typeof(StringEnumConverter))]
+        [JsonConverter(typeof(DepartmentConverter))]
         public Department Department { get; set; }
 
         [JsonProperty("callsignPrefix")]
@@ -34,6 +33,9 @@ namespace FivePRS.Core.Config
 
         [JsonProperty("territories", ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> Territories { get; set; } = new();
+
+        [JsonProperty("icon")]
+        public string Icon { get; set; } = string.Empty;
     }
 
     public sealed class JurisdictionConfig

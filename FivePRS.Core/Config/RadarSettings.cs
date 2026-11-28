@@ -28,6 +28,11 @@ namespace FivePRS.Core.Config
         [JsonProperty("lidarRange")]
         public float LidarRange { get; set; } = 300f;
 
+        [JsonProperty("lidarWeapon")]
+        public string LidarWeapon { get; set; } = DefaultLidarWeapon;
+
+        public const string DefaultLidarWeapon = "WEAPON_FLAREGUN";
+
         [JsonIgnore]
         public bool Metric => string.Equals(Units, "kmh", System.StringComparison.OrdinalIgnoreCase) ||
                               string.Equals(Units, "km/h", System.StringComparison.OrdinalIgnoreCase);

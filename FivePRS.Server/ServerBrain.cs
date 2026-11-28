@@ -89,6 +89,7 @@ namespace FivePRS.Server
             RegisterDiagnostics();
             RegisterStreetEvents();
             RegisterReportEvents();
+            RegisterRadarEvents();
             RegisterFrameworkEvents();
             RegisterDeathEvents();
 
@@ -119,6 +120,7 @@ namespace FivePRS.Server
                 _appearances = new AppearanceService(_db.Civilians, _db.Appearances, () => ConfigManager.Settings.Creator);
                 _roster    = new RosterService(_db.Roster);
                 await _roster.LoadAsync();
+                await PruneSpeedClocksAsync();
 
                 LogStartup();
                 await DetectFrameworkAsync();
@@ -237,8 +239,8 @@ namespace FivePRS.Server
             if (!CanJoin(player, department))
             {
                 TriggerClientEvent(player, EventNames.ClientEntryRejected, UsesFramework
-                    ? $"Your character's job doesn't let you join {department}."
-                    : $"You are not authorised to join {department}.");
+                    ? $"Your character's job doesn't let you join {ConfigManager.DisplayName(department)}."
+                    : $"You are not authorised to join {ConfigManager.DisplayName(department)}.");
                 Audit(AuditActions.PermissionDenied, player, license, $"department {department}");
                 return;
             }
@@ -304,7 +306,7 @@ namespace FivePRS.Server
             {
                 var agency = data.Department == Department.None
                     ? string.Empty
-                    : ConfigManager.Territories.FindAgency(data.Agency)?.Name ?? data.Department.ToString();
+                    : ConfigManager.Territories.FindAgency(data.Agency)?.Name ?? ConfigManager.DisplayName(data.Department);
 
                 deferrals.handover(new Dictionary<string, object>
                 {
@@ -332,7 +334,7 @@ namespace FivePRS.Server
             var goingOnDuty = !data.IsOnDuty;
             if (goingOnDuty && !CanJoin(player, data.Department))
             {
-                Notify(player, $"~r~You are not authorised to go on duty with {data.Department}.");
+                Notify(player, $"~r~You are not authorised to go on duty with {ConfigManager.DisplayName(data.Department)}.");
                 Audit(AuditActions.PermissionDenied, player, license, $"duty {data.Department}");
                 return;
             }
