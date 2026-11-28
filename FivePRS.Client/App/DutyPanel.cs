@@ -68,9 +68,10 @@ namespace FivePRS.Client.App
         private static string? SetStart(IDictionary<string, object> data, Department department, string agencyId)
         {
             var rawMode = NuiData.GetString(data, "start");
-            if (!Enum.TryParse<DutyStartMode>(rawMode, true, out var mode) || mode == DutyStartMode.Here)
+            if (!Enum.TryParse<DutyStartMode>(rawMode, true, out var mode)) mode = DutyStartMode.Current;
+            if (mode == DutyStartMode.Current || mode == DutyStartMode.Here)
             {
-                StationService.SetPendingStart(DutyStartMode.Here, null);
+                StationService.SetPendingStart(mode, null);
                 return null;
             }
 
@@ -99,8 +100,9 @@ namespace FivePRS.Client.App
                 .Select(d => new
                 {
                     Id       = (int)d,
-                    Name     = d.ToString(),
-                    Agencies = map.AgenciesFor(d).Select(a => new { a.Id, a.Name, a.CallsignPrefix }).ToList(),
+                    Name     = ConfigManager.DisplayName(d),
+                    Key      = ConfigManager.ConfigName(d),
+                    Agencies = map.AgenciesFor(d).Select(a => new { a.Id, a.Name, a.CallsignPrefix, HasIcon = !string.IsNullOrWhiteSpace(a.Icon) }).ToList(),
                     Stations = ConfigManager.Stations.For(d, null)
                         .Select(s => new { s.Id, s.Name, s.Agencies, Distance = (int)StationService.DistanceTo(s) })
                         .OrderBy(s => s.Distance)
@@ -117,19 +119,22 @@ namespace FivePRS.Client.App
                 RankCount         = profile.Ladder().Count,
                 Stats             = new { Calls = profile.CallsCompleted, profile.Arrests, Hours = profile.DutySeconds / 3600 },
                 profile.XP,
+                profile.UsesXp,
                 XpToNext          = profile.Ladder().XpToNext(profile.Rank),
                 profile.IsOnDuty,
                 DepartmentId      = (int)profile.Department,
-                Department        = profile.Department.ToString(),
+                Department        = ConfigManager.DisplayName(profile.Department),
+                DepartmentKey     = ConfigManager.ConfigName(profile.Department),
                 AgencyId          = profile.Agency,
                 profile.Callsign,
                 CallsignMaxLength = Callsign.MaxLength,
-                Icons             = ConfigManager.Settings.Branding.Departments,
+                Icons             = ConfigManager.Icons(),
                 Departments       = departments,
                 Unit              = unit is null ? null : new
                 {
                     unit.Callsign,
-                    Agency = map.FindAgency(unit.Agency)?.Name ?? unit.Department.ToString(),
+                    Agency   = map.FindAgency(unit.Agency)?.Name ?? ConfigManager.DisplayName(unit.Department),
+                    AgencyId = unit.Agency,
                 },
             };
         }

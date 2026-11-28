@@ -19,7 +19,8 @@ namespace FivePRS.Client
             {
                 ["name"]       = player.Name,
                 ["onDuty"]     = player.IsOnDuty,
-                ["department"] = player.Department.ToString(),
+                ["department"]     = player.Department.ToString(),
+                ["departmentName"] = ConfigManager.DisplayName(player.Department),
                 ["rank"]       = player.Rank,
                 ["rankName"]   = player.RankName(),
                 ["prefs"]      = new Dictionary<string, object>
@@ -32,7 +33,7 @@ namespace FivePRS.Client
 
             if (!player.IsOnDuty) return state;
 
-            state["agency"]   = map.FindAgency(player.Agency)?.Name ?? player.Department.ToString();
+            state["agency"]   = map.FindAgency(player.Agency)?.Name ?? ConfigManager.DisplayName(player.Department);
             state["callsign"] = player.Callsign;
 
             var unit = DispatchClient.LocalUnit;

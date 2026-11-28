@@ -29,6 +29,8 @@ namespace FivePRS.Tests
 
         public ReportStore Reports { get; private set; } = null!;
 
+        public SpeedClockStore SpeedClocks { get; private set; } = null!;
+
         public IDatabaseProvider Provider { get; private set; } = null!;
 
         public static async Task<TestDatabase> CreateAsync()
@@ -58,6 +60,7 @@ namespace FivePRS.Tests
             database.Positions = new PositionStore(provider);
             database.Photos = new PhotoStore(provider);
             database.Reports = new ReportStore(provider);
+            database.SpeedClocks = new SpeedClockStore(provider);
             return database;
         }
 
@@ -66,7 +69,7 @@ namespace FivePRS.Tests
             using var conn = new MySqlConnection(connectionString);
             await conn.OpenAsync();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "DROP TABLE IF EXISTS fiveprs_records, fiveprs_licenses, fiveprs_vehicles, fiveprs_characters, fiveprs_roster, fiveprs_appearances, fiveprs_preferences, fiveprs_positions, fiveprs_audit, fiveprs_schema, ers_players;";
+            cmd.CommandText = "DROP TABLE IF EXISTS fiveprs_speed_clocks, fiveprs_reports, fiveprs_photos, fiveprs_records, fiveprs_licenses, fiveprs_vehicles, fiveprs_characters, fiveprs_roster, fiveprs_appearances, fiveprs_preferences, fiveprs_positions, fiveprs_audit, fiveprs_schema, ers_players;";
             await cmd.ExecuteNonQueryAsync();
         }
 

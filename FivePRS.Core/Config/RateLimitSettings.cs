@@ -32,6 +32,15 @@ namespace FivePRS.Core.Config
         [JsonProperty("lookups")]
         public RateLimit Lookups { get; set; } = new(20, 10);
 
+        [JsonProperty("plateReads")]
+        public RateLimit PlateReads { get; set; } = new(30, 10);
+
+        [JsonProperty("radarControls")]
+        public RateLimit RadarControls { get; set; } = new(20, 10);
+
+        [JsonProperty("speedClocks")]
+        public RateLimit SpeedClocks { get; set; } = new(15, 10);
+
         [JsonProperty("records")]
         public RateLimit Records { get; set; } = new(10, 10);
 

@@ -69,8 +69,7 @@ function renderPanel(player) {
   setText("panel-name", player.name);
   setText("panel-license", player.license);
 
-  const department = departmentName(player.department);
-  const ranks = view.ranks?.[department] ?? view.ranks?.Police ?? [];
+  const ranks = view.ranks?.[String(player.department)] ?? view.ranks?.["1"] ?? [];
   const rank = document.getElementById("rank");
   rank.replaceChildren(...ranks.map((name, index) => {
     const option = el("option", { text: `${index + 1} · ${name}` });
@@ -166,6 +165,11 @@ function showSection(next) {
 
 function render(next) {
   view = next;
+  const framework = Boolean(next.framework);
+  document.getElementById("framework-note").hidden = !framework;
+  setText("framework-note", framework ? `${next.framework} decides jobs and ranks. Change them there.` : "");
+  for (const id of ["rank-control", "department-control", "roster-control"]) document.getElementById(id).hidden = framework;
+  document.getElementById("xp-control").hidden = !next.xpEnabled;
   if (!filled) {
     filled = true;
     query.value = next.state.query ?? "";

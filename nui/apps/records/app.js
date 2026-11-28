@@ -16,6 +16,9 @@ let toastTimer = null;
 let shownRecordId = null;
 let tab = "records";
 let reportsRequested = false;
+let pendingCitation = null;
+
+const clockSources = ["Front radar", "Rear radar", "Lidar"];
 let selectedReport = null;
 let shownReportKey = null;
 
@@ -23,6 +26,10 @@ const narrative = document.getElementById("report-narrative");
 
 const medical = () => Boolean(view?.medical);
 const defaultType = () => (medical() ? 4 : 0);
+
+function fineNote(entry) {
+  return entry.fineStatus === 1 ? " unpaid" : entry.fineStatus === 2 ? " paid" : "";
+}
 
 function showToast(message) {
   const toast = document.getElementById("toast");
@@ -147,7 +154,7 @@ function renderVehicles(record) {
 function renderHistory(record) {
   document.getElementById("history").replaceChildren(...record.records.map((entry) => {
     const activeWarrant = entry.type === 3 && entry.active;
-    const meta = [formatDate(entry.createdAt), entry.officerCallsign, entry.fine > 0 ? `$${entry.fine}` : null].filter(Boolean).join(" · ");
+    const meta = [formatDate(entry.createdAt), entry.officerCallsign, entry.fine > 0 ? `$${entry.fine}${fineNote(entry)}` : null].filter(Boolean).join(" · ");
     return el("div", { className: "entry" }, [
       el("span", { className: `entry-dot ${recordDots[entry.type] ?? ""}` }),
       el("div", {}, [
@@ -168,16 +175,76 @@ function renderHistory(record) {
 }
 
 function showTab(next) {
-  tab = view?.medical ? next : "records";
+  const allowed = view?.medical ? ["records", "reports"] : ["records", "speed"];
+  const changed = tab !== next;
+  tab = allowed.includes(next) ? next : "records";
   for (const node of document.querySelectorAll("[data-tab]")) node.classList.toggle("active", node.dataset.tab === tab);
   document.getElementById("records-view").hidden = tab !== "records";
   search.hidden = tab !== "records";
   document.getElementById("reports-view").hidden = tab !== "reports";
+  document.getElementById("speed-view").hidden = tab !== "speed";
+
+  if (tab === "speed" && (changed || !view?.clocks)) FivePRS.action("clocks");
 
   if (tab === "reports" && !reportsRequested) {
     reportsRequested = true;
     FivePRS.action("reports");
   }
+}
+
+function clockText(clock) {
+  const units = clock.units === "kmh" ? "km/h" : "mph";
+  const fast = clock.fast ? ` (fastest ${clock.fast} ${units})` : "";
+  const range = clock.distance !== null && clock.distance !== undefined ? ` at ${clock.distance} m` : "";
+  const place = clock.location ? ` on ${clock.location}` : "";
+  return `Clocked at ${clock.speed} ${units}${fast} by ${clockSources[clock.source]?.toLowerCase() ?? "radar"}${range}${place}, ${dateTime(clock.createdAt)}.`;
+}
+
+function clockItem(clock) {
+  const units = clock.units === "kmh" ? "km/h" : "mph";
+  const details = [clockSources[clock.source] ?? "Radar", clock.model, clock.location, dateTime(clock.createdAt)].filter(Boolean).join(" · ");
+  const actions = clock.plate
+    ? [button("Run plate", "button small", { clockRun: clock.id }), button("Cite", "button small primary", { clockCite: clock.id })]
+    : [];
+  return el("div", { className: "clock" }, [
+    el("span", { className: "clock-speed mono" }, [el("b", { text: clock.speed }), el("small", { text: units })]),
+    el("div", { className: "clock-body" }, [
+      el("span", { className: "clock-plate mono", text: clock.plate ?? "No plate" }),
+      el("span", { className: "clock-meta", text: details }),
+      clock.fast ? el("span", { className: "clock-meta", text: `Fastest ${clock.fast} ${units}` }) : null,
+    ]),
+    el("div", { className: "clock-actions" }, actions),
+  ]);
+}
+
+function renderClocks() {
+  const clocks = view?.clocks ?? [];
+  document.getElementById("clocks").replaceChildren(...clocks.map(clockItem));
+  document.getElementById("clocks-empty").hidden = !view?.clocks || clocks.length > 0;
+}
+
+function runClockPlate(id, cite) {
+  const clock = (view?.clocks ?? []).find((entry) => entry.id === id);
+  if (!clock?.plate) return;
+  pendingCitation = cite ? clockText(clock) : null;
+  showTab("records");
+  setSearchMode("plate");
+  term.value = clock.plate;
+  showToast(cite ? "Pick the driver to fill in the citation." : null);
+  FivePRS.action("searchPlate", { plate: clock.plate });
+}
+
+function applyPendingCitation() {
+  if (!pendingCitation || medical()) return;
+  setEntryType(0);
+  const offences = view?.offences ?? [];
+  const index = offences.findIndex((item) => /speed/i.test(item.label));
+  if (index >= 0) {
+    offence.value = String(index);
+    fine.value = String(Math.min(offences[index].fine, view.maxFine));
+  }
+  notes.value = `${index >= 0 ? `${offences[index].label}. ` : ""}${pendingCitation}`;
+  pendingCitation = null;
 }
 
 function dateTime(value) {
@@ -301,6 +368,7 @@ function renderRecord(record) {
     shownRecordId = person.id;
     entryForm.reset();
     setEntryType(defaultType());
+    applyPendingCitation();
   }
 }
 
@@ -324,6 +392,7 @@ function render(next) {
 
   showTab(tab);
   if (next.medical) renderReports();
+  else renderClocks();
   renderStop();
   renderResults();
 
@@ -389,6 +458,10 @@ document.addEventListener("click", (event) => {
 
   if (target.dataset.tab) {
     showTab(target.dataset.tab);
+  } else if (target.dataset.clockRun || target.dataset.clockCite) {
+    runClockPlate(Number(target.dataset.clockRun || target.dataset.clockCite), Boolean(target.dataset.clockCite));
+  } else if (target.id === "clocks-refresh") {
+    FivePRS.action("clocks");
   } else if (target.dataset.report) {
     selectedReport = target.dataset.report;
     renderReports();

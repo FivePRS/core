@@ -103,6 +103,41 @@ namespace FivePRS.Client.Callouts
             return pool[rng.Next(pool.Count)];
         }
 
+        public const float SpawnDistance = 150f;
+
+        public const float SightDistance = 40f;
+
+        public const float CloseDistance = 15f;
+
+        protected static async Task WaitForArrivalAsync(Vector3 position, float distance, CancellationToken ct)
+        {
+            while (Vector3.Distance(Game.PlayerPed.Position, position) > distance)
+                await Timing.WaitAsync(500, ct);
+        }
+
+        protected static bool CanSee(Entity? target, float range = SightDistance)
+        {
+            if (target is null || !target.Exists()) return false;
+
+            var distance = Vector3.Distance(Game.PlayerPed.Position, target.Position);
+            return distance <= range && API.HasEntityClearLosToEntity(Game.PlayerPed.Handle, target.Handle, 17);
+        }
+
+        protected static async Task<bool> WaitUntilWitnessedAsync(Entity target, CancellationToken ct,
+            float sightRange = SightDistance, float closeRange = CloseDistance)
+        {
+            while (true)
+            {
+                if (!target.Exists()) return false;
+                if (target is Ped ped && ped.IsDead) return false;
+
+                var distance = Vector3.Distance(Game.PlayerPed.Position, target.Position);
+                if (distance <= closeRange || CanSee(target, sightRange)) return true;
+
+                await Timing.WaitAsync(250, ct);
+            }
+        }
+
         protected async Task WaitForArrestAsync(Ped suspect, CancellationToken ct, string? prompt = null)
         {
             const int PollMs = 250;

@@ -45,11 +45,11 @@ namespace FivePRS.Client.Terminal.Apps
             Departments = Enum.GetValues(typeof(Department))
                 .Cast<Department>()
                 .Where(d => d != Department.None && BaseAgency.IsDepartmentLoaded(d))
-                .Select(d => new { Id = (int)d, Name = d.ToString() })
+                .Select(d => new { Id = (int)d, Name = ConfigManager.DisplayName(d), Key = ConfigManager.ConfigName(d) })
                 .ToList(),
             Status    = _status,
             MaxLength = CivilianRules.MaxEmergencyLength,
-            Icons     = ConfigManager.Settings.Branding.Departments,
+            Icons     = ConfigManager.Icons(),
             Location  = HomePanel.CurrentLocation(),
         };
 

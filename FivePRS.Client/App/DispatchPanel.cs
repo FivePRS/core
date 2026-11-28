@@ -86,7 +86,7 @@ namespace FivePRS.Client.App
             return new
             {
                 self.Callsign,
-                Agency = ConfigManager.Territories.FindAgency(self.Agency)?.Name ?? self.Department.ToString(),
+                Agency = ConfigManager.Territories.FindAgency(self.Agency)?.Name ?? ConfigManager.DisplayName(self.Department),
                 Status = self.Status.ToString(),
             };
         }
@@ -120,8 +120,10 @@ namespace FivePRS.Client.App
                     self.ServerId,
                     self.Callsign,
                     self.Name,
-                    Department = self.Department.ToString(),
-                    Agency     = map.FindAgency(self.Agency)?.Name ?? self.Department.ToString(),
+                    Department    = ConfigManager.DisplayName(self.Department),
+                    DepartmentKey = ConfigManager.ConfigName(self.Department),
+                    AgencyId      = self.Agency,
+                    Agency        = map.FindAgency(self.Agency)?.Name ?? ConfigManager.DisplayName(self.Department),
                     Status     = self.Status.ToString(),
                     self.CallId,
                     Territory  = map.FindTerritory(self.Territory)?.Name,
@@ -132,7 +134,7 @@ namespace FivePRS.Client.App
                     call.Id,
                     call.Name,
                     Code        = (int)call.Priority,
-                    Department  = call.Department.ToString(),
+                    Department  = ConfigManager.DisplayName(call.Department),
                     Territory   = map.FindTerritory(call.Territory)?.Name,
                     HasLocation = call.X != 0f || call.Y != 0f,
                     DistanceM   = call.X != 0f || call.Y != 0f
@@ -155,13 +157,13 @@ namespace FivePRS.Client.App
                         unit.ServerId,
                         unit.Callsign,
                         unit.Name,
-                        Department = unit.Department.ToString(),
-                        Agency     = map.FindAgency(unit.Agency)?.Name ?? unit.Department.ToString(),
+                        Department = ConfigManager.DisplayName(unit.Department),
+                        Agency     = map.FindAgency(unit.Agency)?.Name ?? ConfigManager.DisplayName(unit.Department),
                         Status     = unit.Status.ToString(),
                         unit.CallId,
                         Territory  = map.FindTerritory(unit.Territory)?.Name,
                     }),
-                icons = ConfigManager.Settings.Branding.Departments,
+                icons = ConfigManager.Icons(),
             };
         }
     }

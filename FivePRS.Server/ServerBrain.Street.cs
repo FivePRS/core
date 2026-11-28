@@ -1,7 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using CitizenFX.Core;
+using CitizenFX.Core.Native;
 using FivePRS.Core.Civilian;
+using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
 using FivePRS.Core.Police;
@@ -14,6 +16,9 @@ namespace FivePRS.Server
     {
         private const string StopPerson = "person";
         private const string StopVehicle = "vehicle";
+        private const int DriverSeat = -1;
+
+        private static readonly string[] RadarControls = { "front", "rear", "plates" };
 
         private StreetService? _street;
 
@@ -23,6 +28,44 @@ namespace FivePRS.Server
             EventHandlers[EventNames.ServerStopPlate]    += new Action<Player, string, string, int, bool>(OnStopPlate);
             EventHandlers[EventNames.ServerRunPlate]     += new Action<Player, string, string, int, bool, bool>(OnRunPlate);
             EventHandlers[EventNames.ServerRunPerson]    += new Action<Player, int, bool>(OnRunPerson);
+            EventHandlers[EventNames.ServerPlateRead]    += new Action<Player, string>(OnPlateRead);
+            EventHandlers[EventNames.ServerRadarControl] += new Action<Player, string>(OnRadarControl);
+        }
+
+        private void OnRadarControl([FromSource] Player player, string control)
+        {
+            if (!ConfigManager.Settings.Radar.Enabled || Array.IndexOf(RadarControls, control) < 0) return;
+            if (!Allow(player, "radarControls", l => l.RadarControls) || !TryGetOfficer(player, out _)) return;
+
+            var ped = API.GetPlayerPed(player.Handle);
+            var vehicle = API.GetVehiclePedIsIn(ped, false);
+            if (vehicle == 0) return;
+
+            var driver = API.GetPedInVehicleSeat(vehicle, DriverSeat);
+            if (driver == 0 || driver == ped) return;
+
+            var owner = API.NetworkGetEntityOwner(driver);
+            var target = Players[owner];
+            if (target is null || API.GetPlayerPed(target.Handle) != driver) return;
+
+            TriggerClientEvent(target, EventNames.ClientRadarControl, control);
+        }
+
+        private async void OnPlateRead([FromSource] Player player, string plate)
+        {
+            if (!ConfigManager.Settings.Radar.PlateReader || _lookup is null) return;
+            if (!Allow(player, "plateReads", l => l.PlateReads) || !TryGetOfficer(player, out _)) return;
+            if (!CivilianRules.TryNormalizePlate(plate, out var normalized)) return;
+
+            try
+            {
+                var check = await _lookup.CheckPlateAsync(normalized);
+                TriggerClientEvent(player, EventNames.ClientPlateRead, JsonConvert.SerializeObject(check));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Plate read failed for {player.Name}", ex);
+            }
         }
 
         private void OnRunPlate([FromSource] Player player, string plate, string model, int driverSeed, bool driverFemale, bool hasDriver) =>

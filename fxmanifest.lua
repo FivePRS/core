@@ -6,13 +6,14 @@ author 'Pixel <https://codemeapixel.dev>'
 description 'The Unified Public Response Framework for FiveM.'
 repository 'https://github.com/FivePRS/core'
 license 'AGPL-3.0-or-later'
-version '0.9.0-ptb.5'
+version '0.9.0-ptb.6'
 
 lua54 'yes'
 
 server_scripts {
     'scripts/http.lua',
     'scripts/db.lua',
+    'scripts/framework.lua',
     'server/FivePRS.Server.net.dll',
 }
 
@@ -43,6 +44,8 @@ files {
     'nui/kit.js',
     'nui/common.js',
     'nui/capture.js',
+    'nui/radar.js',
+    'nui/radar.css',
     'nui/appview.js',
     'nui/app-sdk.js',
     'nui/menu.js',

@@ -27,6 +27,8 @@ namespace FivePRS.Police.Callouts
 
         private const int   LostPursuitSec    = 25;
         private const int   SurrenderChancePct = 60;
+        private const float SpotDistM         = 60.0f;
+        private const int   SpotTimeoutSec    = 180;
 
         private static readonly string[] StolenVehicles =
         {
@@ -63,6 +65,7 @@ namespace FivePRS.Police.Callouts
         private Ped?     _driver;
 
         private DateTime _lastSeenTime = DateTime.UtcNow;
+        private bool     _fleeing;
 
         public VehiclePursuitCallout()
         {
@@ -72,17 +75,10 @@ namespace FivePRS.Police.Callouts
 
             _plate = $"S{_rng.Next(10)}{_rng.Next(10)}{_rng.Next(10)} {(char)('A' + _rng.Next(26))}{(char)('A' + _rng.Next(26))}";
 
-            var playerPos = Game.PlayerPed.Position;
-            var heading   = Game.PlayerPed.Heading;
-            var fwd = new Vector3(
-                -(float)Math.Sin(heading * Math.PI / 180.0),
-                 (float)Math.Cos(heading * Math.PI / 180.0),
-                 0f);
-            var roughSpawn = playerPos + fwd * (100f + _rng.Next(50));
-            _spawnPos = World.GetNextPositionOnStreet(roughSpawn);
+            _spawnPos = World.GetNextPositionOnStreet(Positions.Around(Game.PlayerPed.Position, 350f + _rng.Next(250), _rng));
 
             Data.Description =
-                $"Stolen vehicle reported — plate ~y~{_plate}~w~. Vehicle already in motion. Intercept and stop.";
+                $"Stolen vehicle spotted — plate ~y~{_plate}~w~. Locate the vehicle and attempt to stop it.";
         }
 
         public override Vector3 GetDispatchLocation() => _spawnPos;
@@ -91,6 +87,22 @@ namespace FivePRS.Police.Callouts
 
         public override async Task OnCalloutAccepted(CancellationToken ct)
         {
+            var areaBlip          = TrackBlip(World.CreateBlip(_spawnPos));
+            areaBlip.Sprite       = BlipSprite.PersonalVehicleCar;
+            areaBlip.Color        = BlipColor.Red;
+            areaBlip.Name         = $"Last seen · {_plate}";
+            areaBlip.IsShortRange = false;
+            areaBlip.ShowRoute    = true;
+
+            await WaitForArrivalAsync(_spawnPos, SpawnDistance, ct);
+
+            var spawnPos     = _spawnPos;
+            var spawnHeading = 0f;
+            if (API.GetClosestVehicleNodeWithHeading(_spawnPos.X, _spawnPos.Y, _spawnPos.Z, ref spawnPos, ref spawnHeading, 1, 3f, 0))
+                spawnPos.Z += 0.5f;
+            else
+                spawnPos = _spawnPos;
+
             var vehModel = new Model(_vehicleModel);
             if (!await vehModel.Request(7_000))
             {
@@ -98,7 +110,7 @@ namespace FivePRS.Police.Callouts
                 CalloutFailed(); return;
             }
 
-            _car = TrackEntity(await World.CreateVehicle(vehModel, _spawnPos, Game.PlayerPed.Heading));
+            _car = TrackEntity(await World.CreateVehicle(vehModel, spawnPos, spawnHeading));
             vehModel.MarkAsNoLongerNeeded();
             if (_car is null || !_car.Exists()) { CalloutFailed(); return; }
 
@@ -112,7 +124,7 @@ namespace FivePRS.Police.Callouts
                 CalloutFailed(); return;
             }
 
-            _driver = TrackEntity(await World.CreatePed(pedModel, _spawnPos, 0f));
+            _driver = TrackEntity(await World.CreatePed(pedModel, spawnPos + new Vector3(0f, 0f, 2f), 0f));
             pedModel.MarkAsNoLongerNeeded();
             if (_driver is null || !_driver.Exists()) { CalloutFailed(); return; }
 
@@ -120,8 +132,9 @@ namespace FivePRS.Police.Callouts
             _driver.BlockPermanentEvents = true;
             _driver.IsInvincible         = false;
 
-            BeginVehicleFlee();
+            API.TaskVehicleDriveWander(_driver.Handle, _car.Handle, 15f, 786603);
 
+            areaBlip.Delete();
             var blip       = TrackBlip(_car.AttachBlip());
             blip.Sprite    = BlipSprite.PersonalVehicleCar;
             blip.Color     = BlipColor.Red;
@@ -129,16 +142,51 @@ namespace FivePRS.Police.Callouts
             blip.ShowRoute = true;
 
             ClientBrain.ShowNotification(
-                $"~r~VEHICLE PURSUIT~w~ | Stolen {_vehicleModel.ToUpper()} · plate ~y~{_plate}~w~. " +
-                "Intercept and stop the vehicle!");
+                $"~b~{Data.Name}~w~ | Stolen {_vehicleModel.ToUpper()} · plate ~y~{_plate}~w~ located. Close in.");
+
+            if (!await WaitUntilSpottedAsync(ct)) return;
+
+            BeginVehicleFlee();
+            _lastSeenTime = DateTime.UtcNow;
+
+            ClientBrain.ShowNotification(
+                $"~r~VEHICLE PURSUIT~w~ | Suspect is fleeing · plate ~y~{_plate}~w~. Stop the vehicle!");
 
             await RunPursuitLoopAsync(ct);
+        }
+
+        private async Task<bool> WaitUntilSpottedAsync(CancellationToken ct)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(SpotTimeoutSec);
+
+            while (!ct.IsCancellationRequested)
+            {
+                if (_driver is null || !_driver.Exists() || _driver.IsDead || _car is null || !_car.Exists())
+                {
+                    CalloutFailed();
+                    return false;
+                }
+
+                var dist = Vector3.Distance(Game.PlayerPed.Position, _car.Position);
+                if (dist <= CloseDistance || CanSee(_car, SpotDistM)) return true;
+
+                if (dist > EscapeDistM && DateTime.UtcNow > deadline)
+                {
+                    ClientBrain.ShowNotification("~r~Vehicle lost~w~ | The stolen vehicle left the area.");
+                    CalloutFailed();
+                    return false;
+                }
+
+                await Timing.WaitAsync(400, ct);
+            }
+            return false;
         }
 
         private void BeginVehicleFlee()
         {
             if (_driver is null || _car is null) return;
 
+            _fleeing = true;
             API.SetDriverAggressiveness(_driver.Handle, 1.0f);
             API.SetDriverAbility(_driver.Handle, 1.0f);
             API.TaskVehicleDriveToCoordLongrange(
@@ -241,7 +289,7 @@ namespace FivePRS.Police.Callouts
 
         public override void OnUpdate()
         {
-            if (_car is null || !_car.Exists()) return;
+            if (!_fleeing || _car is null || !_car.Exists()) return;
             var dist = Vector3.Distance(Game.PlayerPed.Position, _car.Position);
             if (dist is > 5f and < 100f)
             {

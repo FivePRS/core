@@ -34,7 +34,7 @@ function renderForm() {
 
   document.getElementById("services").replaceChildren(...services.map((service) => {
     const button = el("button", { className: `service${service.id === selectedService ? " selected" : ""}`, dataset: { service: service.id } }, [
-      departmentIcon(service.name),
+      departmentIcon(service.key),
       el("span", { className: "service-name", text: service.name }),
       el("span", { className: "service-detail", text: serviceDetails[service.name.toLowerCase()] ?? "" }),
     ]);
