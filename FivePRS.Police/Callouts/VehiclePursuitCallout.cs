@@ -221,6 +221,12 @@ namespace FivePRS.Police.Callouts
                     return;
                 }
 
+                if (!_driver.IsInVehicle(_car))
+                {
+                    await RunFootPursuitAsync(ct);
+                    return;
+                }
+
                 var distToPlayer = Vector3.Distance(Game.PlayerPed.Position, _car.Position);
 
                 if (distToPlayer > EscapeDistM)

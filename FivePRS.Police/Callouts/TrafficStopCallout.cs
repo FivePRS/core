@@ -344,6 +344,12 @@ namespace FivePRS.Police.Callouts
                     return;
                 }
 
+                if (!_driver.IsInVehicle(_suspectVehicle))
+                {
+                    await RunFootPursuitAsync(ct);
+                    return;
+                }
+
                 var distToPlayer = Vector3.Distance(
                     Game.PlayerPed.Position, _suspectVehicle.Position);
 

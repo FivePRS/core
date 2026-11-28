@@ -174,6 +174,7 @@ namespace FivePRS.Client.Callouts
             API.SetPedFleeAttributes(suspect.Handle, 0, false);
             API.SetPedCombatAttributes(suspect.Handle, 17, true);
             await TaskManager.AssignTaskAsync(suspect, PedTaskType.FleeFromPlayer);
+            using var pace = new FootPursuitPace(suspect);
 
             ClientBrain.ShowNotification("~r~Suspect fleeing on foot~w~ | Pursue and arrest!");
 
@@ -181,8 +182,17 @@ namespace FivePRS.Client.Callouts
             {
                 await Timing.WaitAsync(PollMs, ct);
 
+                if (ArrestManager.IsInCustody(suspect))
+                {
+                    pace.Dispose();
+                    ClientBrain.ShowNotification("~g~Suspect in custody~w~ | Callout complete.");
+                    CalloutCompleted();
+                    return;
+                }
+
                 if (!suspect.Exists() || suspect.IsDead)
                 {
+                    pace.Dispose();
                     ClientBrain.ShowNotification("~g~Suspect down~w~ | Callout complete.");
                     CalloutCompleted();
                     return;
@@ -190,16 +200,20 @@ namespace FivePRS.Client.Callouts
 
                 var dist = Vector3.Distance(Game.PlayerPed.Position, suspect.Position);
 
-                if (dist <= catchDistM)
+                var exhausted = pace.Update();
+                if (dist <= catchDistM || exhausted)
                 {
+                    pace.Dispose();
                     await TaskManager.AssignTaskAsync(suspect, PedTaskType.PutHandsUp);
-                    ClientBrain.ShowNotification("~g~Suspect cornered~w~ | Move in and arrest them.");
+                    var status = exhausted ? "Suspect exhausted" : "Suspect cornered";
+                    ClientBrain.ShowNotification($"~g~{status}~w~ | Move in and arrest them.");
                     await WaitForArrestAsync(suspect, ct);
                     return;
                 }
 
                 if (dist > escapeDistM)
                 {
+                    pace.Dispose();
                     ClientBrain.ShowNotification("~r~Suspect escaped~w~ | Callout failed.");
                     CalloutFailed();
                     return;

@@ -227,6 +227,8 @@ namespace FivePRS.Police.TrafficStops
 
                     if (distance > (stop.IsVehicleStop && stop.DriverInVehicle ? VehicleEscapeRange : FootEscapeRange))
                         await EndAsync(false, "~r~The suspect got away.");
+                    else
+                        await stop.UpdateFootFlightAsync();
                     break;
 
                 case StopPhase.Stopped:
