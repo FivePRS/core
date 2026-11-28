@@ -71,6 +71,12 @@ namespace FivePRS.Police.Callouts
             blip.IsShortRange  = false;
             blip.ShowRoute     = true;
 
+            const float ArrivalDistanceM = 40.0f;
+            while (Vector3.Distance(Game.PlayerPed.Position, _storePosition) > ArrivalDistanceM)
+                await Timing.WaitAsync(500, ct);
+
+            ct.ThrowIfCancellationRequested();
+
             var model = new Model(_suspectModelName);
             if (!await model.Request(7_000))
             {
