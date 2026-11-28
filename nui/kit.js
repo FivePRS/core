@@ -27,12 +27,17 @@ function iconImage(url, className = "dept-icon") {
   return image;
 }
 
-function departmentIcon(department, className) {
-  return iconImage(departmentIcons[String(department ?? "").toLowerCase()], className);
+function agencyIcon(agency, className) {
+  return agency ? iconImage(departmentIcons[`agency:${String(agency).toLowerCase()}`], className) : null;
 }
 
-function setDepartmentIcon(id, department) {
-  const icon = departmentIcon(department);
+function departmentIcon(department, className, agency = null) {
+  const url = (agency && departmentIcons[`agency:${String(agency).toLowerCase()}`]) || departmentIcons[String(department ?? "").toLowerCase()];
+  return iconImage(url, className);
+}
+
+function setDepartmentIcon(id, department, agency = null) {
+  const icon = departmentIcon(department, undefined, agency);
   document.getElementById(id).replaceChildren(...(icon ? [icon] : []));
 }
 

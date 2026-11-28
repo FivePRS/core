@@ -101,15 +101,25 @@
   </aside>
 
   <aside id="lidar" class="radar lidar" hidden>
-    <header class="radar-head">
-      <span class="radar-title">Lidar</span>
+    <header class="radar-antenna-head">
+      <span class="radar-antenna-name">Lidar</span>
       <span id="lidar-hint" class="lidar-hint">Aim and fire to measure</span>
     </header>
-    <div class="lidar-readings">
-      <span class="radar-cell"><span class="radar-cell-label">Speed</span><b id="lidar-speed" class="radar-digits">---</b><span id="lidar-units" class="radar-units"></span></span>
-      <span class="radar-cell"><span class="radar-cell-label">Range</span><b id="lidar-distance" class="radar-digits range">---</b><span id="lidar-distance-units" class="radar-units"></span></span>
+    <div class="radar-windows">
+      <div class="radar-window">
+        <span class="radar-window-label">Speed</span>
+        <span class="radar-seg target"><i>888</i><b id="lidar-speed">!!!</b></span>
+        <span id="lidar-units" class="radar-units"></span>
+      </div>
+      <div class="radar-window">
+        <span class="radar-window-label">Range</span>
+        <span class="radar-seg fast"><i>8888</i><b id="lidar-distance">!!!!</b></span>
+        <span id="lidar-distance-units" class="radar-units"></span>
+      </div>
     </div>
   </aside>
+
+  <div id="lidar-reticle" class="lidar-reticle" hidden><span></span></div>
 
   <aside id="card-overlay" class="card-overlay" hidden>
     <p id="card-caption" class="card-overlay-caption"></p>

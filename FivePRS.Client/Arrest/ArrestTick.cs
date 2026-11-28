@@ -10,7 +10,9 @@ namespace FivePRS.Client.Arrest
 
         private const int FollowRecheckIntervalMs = 2_000;
 
-        private const float StandStillThresholdM = 0.5f;
+        private const uint FollowTaskHash = 0x304AE42E;
+
+        private const int TaskFinished = 7;
 
         private int _animTickCounter   = 0;
         private int _followTickCounter = 0;
@@ -65,17 +67,8 @@ namespace FivePRS.Client.Arrest
             {
                 _followTickCounter = 0;
 
-                var distToPlayer = Vector3.Distance(
-                    suspect.Position, Game.PlayerPed.Position);
-
-                if (distToPlayer <= StandStillThresholdM)
-                {
-                    suspect.Task.StandStill(-1);
-                }
-                else
-                {
+                if (API.GetScriptTaskStatus(suspect.Handle, FollowTaskHash) == TaskFinished)
                     ArrestManager.StartFollowTask(suspect);
-                }
             }
 
             await Delay(50);

@@ -7,6 +7,7 @@ using FivePRS.Client;
 using FivePRS.Client.Agency;
 using FivePRS.Core.Config;
 using FivePRS.Core.Models;
+using FivePRS.Core.Police;
 using FivePRS.Core.Text;
 using Newtonsoft.Json;
 
@@ -17,11 +18,12 @@ namespace FivePRS.Police.Radar
         private const int AttackControl = 24;
         private const int VehicleShapeFlags = 2;
         private const int LspdTint = 5;
+        private const int ReticleComponent = 14;
         private const uint Unarmed = 0xA2719263;
 
-        private static readonly uint Device = (uint)API.GetHashKey("WEAPON_FLAREGUN");
-
         private bool _on;
+        private bool _aiming;
+        private uint _device;
         private bool _hadDevice;
         private int _previousTint;
         private uint _previousWeapon;
@@ -58,17 +60,27 @@ namespace FivePRS.Police.Radar
             }
 
             var ped = Game.PlayerPed.Handle;
+            _device = Weapon();
             _previousWeapon = (uint)API.GetSelectedPedWeapon(ped);
-            _hadDevice = API.HasPedGotWeapon(ped, Device, false);
-            _previousTint = _hadDevice ? API.GetPedWeaponTintIndex(ped, Device) : 0;
+            _hadDevice = API.HasPedGotWeapon(ped, _device, false);
+            _previousTint = _hadDevice ? API.GetPedWeaponTintIndex(ped, _device) : 0;
 
-            API.GiveWeaponToPed(ped, Device, 1, false, true);
-            API.SetPedWeaponTintIndex(ped, Device, LspdTint);
-            API.SetCurrentPedWeapon(ped, Device, true);
+            API.GiveWeaponToPed(ped, _device, 1, false, true);
+            if (IsDefaultWeapon) API.SetPedWeaponTintIndex(ped, _device, LspdTint);
+            API.SetCurrentPedWeapon(ped, _device, true);
 
             _on = true;
+            _aiming = false;
             Send("show", new { units = Settings.Metric ? "KM/H" : "MPH", anchor = HudAnchor.Minimap() });
             Tick += OnTick;
+        }
+
+        private bool IsDefaultWeapon => _device == (uint)API.GetHashKey(RadarSettings.DefaultLidarWeapon);
+
+        private static uint Weapon()
+        {
+            var configured = (uint)API.GetHashKey(string.IsNullOrWhiteSpace(Settings.LidarWeapon) ? RadarSettings.DefaultLidarWeapon : Settings.LidarWeapon.Trim());
+            return API.IsWeaponValid(configured) ? configured : (uint)API.GetHashKey(RadarSettings.DefaultLidarWeapon);
         }
 
         private void Stop()
@@ -81,15 +93,18 @@ namespace FivePRS.Police.Radar
             var ped = Game.PlayerPed;
             if (!ped.Exists()) return;
 
-            if (_hadDevice) API.SetPedWeaponTintIndex(ped.Handle, Device, _previousTint);
-            else API.RemoveWeaponFromPed(ped.Handle, Device);
-            var restore = _previousWeapon != Device && API.HasPedGotWeapon(ped.Handle, _previousWeapon, false) ? _previousWeapon : Unarmed;
+            if (_hadDevice)
+            {
+                if (IsDefaultWeapon) API.SetPedWeaponTintIndex(ped.Handle, _device, _previousTint);
+            }
+            else API.RemoveWeaponFromPed(ped.Handle, _device);
+            var restore = _previousWeapon != _device && API.HasPedGotWeapon(ped.Handle, _previousWeapon, false) ? _previousWeapon : Unarmed;
             API.SetCurrentPedWeapon(ped.Handle, restore, true);
         }
 
         private async Task OnTick()
         {
-            if (!CanUse || (uint)API.GetSelectedPedWeapon(Game.PlayerPed.Handle) != Device)
+            if (!CanUse || (uint)API.GetSelectedPedWeapon(Game.PlayerPed.Handle) != _device)
             {
                 Stop();
                 return;
@@ -97,6 +112,14 @@ namespace FivePRS.Police.Radar
 
             API.DisablePlayerFiring(API.PlayerId(), true);
             API.DisableControlAction(0, AttackControl, true);
+
+            var aiming = API.IsPlayerFreeAiming(API.PlayerId());
+            if (aiming) API.HideHudComponentThisFrame(ReticleComponent);
+            if (aiming != _aiming)
+            {
+                _aiming = aiming;
+                Send("aim", new { aiming });
+            }
 
             if (API.IsDisabledControlJustPressed(0, AttackControl)) Measure();
             await Task.FromResult(0);
@@ -112,9 +135,11 @@ namespace FivePRS.Police.Radar
             }
 
             var distance = Vector3.Distance(Game.PlayerPed.Position, API.GetEntityCoords(target.Value, false));
+            var speed = Settings.ToDisplaySpeed(API.GetEntitySpeed(target.Value));
+            SpeedClocks.Record(SpeedClockSource.Lidar, speed, null, (int)Math.Round(distance), target.Value);
             Send("reading", new
             {
-                speed = Settings.ToDisplaySpeed(API.GetEntitySpeed(target.Value)),
+                speed,
                 distance = (int)Math.Round(Settings.Metric ? distance : distance * 3.28084f),
                 distanceUnits = Settings.Metric ? "m" : "ft",
             });

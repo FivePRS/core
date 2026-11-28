@@ -24,6 +24,7 @@ namespace FivePRS.Client.Terminal
             new[] { KeyCommands.RadarLock, "Lock front radar" },
             new[] { KeyCommands.RadarRearLock, "Lock rear radar" },
             new[] { KeyCommands.RadarRemote, "Radar operator menu" },
+            new[] { KeyCommands.PlateLock, "Lock plate reader" },
             new[] { KeyCommands.Lidar, "Toggle lidar gun" },
             new[] { KeyCommands.Cuff, "Cuff" },
             new[] { KeyCommands.Uncuff, "Uncuff" },

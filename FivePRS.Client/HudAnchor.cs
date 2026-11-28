@@ -18,6 +18,7 @@ namespace FivePRS.Client
             {
                 left = inset,
                 top = bottom - 1f / MinimapHeightRatio,
+                bottom,
                 width = 1f / (4f * aspect),
                 visible = !API.IsRadarHidden(),
             };

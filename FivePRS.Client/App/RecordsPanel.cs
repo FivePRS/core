@@ -6,6 +6,7 @@ using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
+using FivePRS.Core.Police;
 using Newtonsoft.Json;
 
 namespace FivePRS.Client.App
@@ -22,6 +23,7 @@ namespace FivePRS.Client.App
         private static string? _query;
         private static LookupRecord? _record;
         private static ReportsView? _reports;
+        private static List<SpeedClock>? _clocks;
 
         public static int DraftCount => _reports?.Drafts.Count ?? 0;
 
@@ -41,6 +43,10 @@ namespace FivePRS.Client.App
         }
 
         public static void RequestReports() => ClientEvents.TriggerServer(EventNames.ServerReportsRequest);
+
+        public static void SetClocks(string json) => _clocks = JsonConvert.DeserializeObject<List<SpeedClock>>(json) ?? new List<SpeedClock>();
+
+        public static void RequestClocks() => ClientEvents.TriggerServer(EventNames.ServerSpeedClocksRequest);
 
         public static void SaveReport(IDictionary<string, object> data)
         {
@@ -194,6 +200,7 @@ namespace FivePRS.Client.App
             {
                 Medical        = !Police,
                 Reports        = Police ? null : _reports,
+                Clocks         = Police ? _clocks : null,
                 MaxNarrative   = ReportRules.MaxNarrativeLength,
                 AutoFileMinutes = ReportRules.AutoFileMinutes,
                 Stop           = Police ? StreetIdentity.CurrentStop?.Invoke() : null,

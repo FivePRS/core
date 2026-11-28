@@ -62,6 +62,12 @@ namespace FivePRS.Client
             }), false);
             API.RegisterCommand(KeyCommands.Escort, new Action<int, List<object>, string>(async (_, __, ___) =>
             {
+                if (ArrestManager.IsEscorted && !Game.PlayerPed.IsInVehicle())
+                {
+                    await ArrestManager.TakeOutOfVehicleAsync();
+                    return;
+                }
+
                 var vehicle = Game.PlayerPed.CurrentVehicle;
                 if (vehicle == null || !vehicle.Exists())
                 {
@@ -79,10 +85,10 @@ namespace FivePRS.Client
                 }
 
                 var d = LocalPlayerData;
-                var agency = ConfigManager.Territories.FindAgency(d.Agency)?.Name ?? d.Department.ToString();
+                var agency = ConfigManager.Territories.FindAgency(d.Agency)?.Name ?? ConfigManager.DisplayName(d.Department);
                 ShowNotification(
                     $"~b~{d.Name}~w~ | {agency} | {d.RankName()}~n~~g~" +
-                    (!d.UsesXp ? d.Department.ToString() : d.Ladder().IsTop(d.Rank) ? "Top rank" : $"XP: {d.XP} / {d.Ladder().XpToNext(d.Rank)}"));
+                    (!d.UsesXp ? ConfigManager.DisplayName(d.Department) : d.Ladder().IsTop(d.Rank) ? "Top rank" : $"XP: {d.XP} / {d.Ladder().XpToNext(d.Rank)}"));
             }), false);
             API.RegisterCommand("er_help", new Action<int, List<object>, string>((_, __, ___) =>
             {

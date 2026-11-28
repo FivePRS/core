@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using CitizenFX.Core.Native;
 using Newtonsoft.Json;
 
@@ -16,6 +18,7 @@ namespace FivePRS.Police.Radar
         public const string Opposite = "opp";
 
         private const string Key = "fiveprs:radar";
+        private const int WatchLimit = 25;
 
         public RadarAntennaSetup Front { get; set; } = new() { Mode = Opposite };
         public RadarAntennaSetup Rear { get; set; } = new();
@@ -26,6 +29,7 @@ namespace FivePRS.Police.Radar
         public int Scale { get; set; } = 100;
         public float? X { get; set; }
         public float? Y { get; set; }
+        public List<string> Watch { get; set; } = new();
 
         public static RadarOperator Load(int defaultFastLimit)
         {
@@ -44,6 +48,11 @@ namespace FivePRS.Police.Radar
             return result.Clamped();
         }
 
+        public static string NormalizePlate(string? plate) =>
+            new string((plate ?? string.Empty).Where(char.IsLetterOrDigit).Take(8).ToArray()).ToUpperInvariant();
+
+        public bool Watching(string plate) => Watch.Contains(NormalizePlate(plate));
+
         public void Save() => API.SetResourceKvp(Key, JsonConvert.SerializeObject(Clamped()));
 
         public RadarOperator Clamped()
@@ -58,6 +67,7 @@ namespace FivePRS.Police.Radar
             Scale = Math.Max(60, Math.Min(160, Scale));
             if (X.HasValue) X = Math.Max(0f, Math.Min(0.95f, X.Value));
             if (Y.HasValue) Y = Math.Max(0f, Math.Min(0.95f, Y.Value));
+            Watch = (Watch ?? new List<string>()).Select(NormalizePlate).Where(plate => plate.Length > 0).Distinct().Take(WatchLimit).ToList();
             return this;
         }
     }

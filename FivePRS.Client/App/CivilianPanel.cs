@@ -166,7 +166,7 @@ namespace FivePRS.Client.App
                 Genders        = CivilianRules.Genders,
                 MaxNameLength  = CivilianRules.MaxNameLength,
                 CurrentVehicle = vehicle,
-                Icons          = ConfigManager.Settings.Branding.Departments,
+                Icons          = ConfigManager.Icons(),
                 StateInfo      = ConfigManager.Licenses.State,
                 Mugshot        = _mugshot,
             };

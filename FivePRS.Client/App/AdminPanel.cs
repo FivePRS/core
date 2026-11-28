@@ -47,12 +47,12 @@ namespace FivePRS.Client.App
                 XpEnabled   = ClientBrain.LocalPlayerData.UsesXp,
                 Framework   = ClientBrain.LocalPlayerData.Framework,
                 Ranks       = ConfigManager.Departments.ToDictionary(
-                    d => d.ToString(),
+                    d => ((int)d).ToString(),
                     d => Enumerable.Range(1, ConfigManager.RanksFor(d).Count).Select(rank => ConfigManager.RanksFor(d).NameFor(rank)).ToList()),
                 Departments = Enum.GetValues(typeof(Department))
                     .Cast<Department>()
                     .Where(d => d != Department.None)
-                    .Select(d => new { Id = (int)d, Name = d.ToString() })
+                    .Select(d => new { Id = (int)d, Name = ConfigManager.DisplayName(d) })
                     .ToList(),
             };
         }

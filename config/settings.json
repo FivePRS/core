@@ -38,7 +38,8 @@
         "plateReader": true,
         "plateReaderRange": 35,
         "lidar": true,
-        "lidarRange": 300
+        "lidarRange": 300,
+        "lidarWeapon": "WEAPON_FLAREGUN"
     },
     "backup": {
         "enabled": true,

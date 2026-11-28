@@ -16,11 +16,14 @@ namespace FivePRS.Server
             {
                 var moved   = MoveLegacyFiles(resourcePath);
                 var created = CreateMissingRanks(resourcePath);
+                var named   = CreateMissingInfo(resourcePath);
 
                 if (moved > 0)
                     Log.Info($"Moved {moved} config files into config/departments, config/world and config/civilian.");
                 if (created > 0)
                     Log.Info($"Added ranks.json for {created} departments. Edit it to rename ranks or change promotion XP.");
+                if (named > 0)
+                    Log.Info($"Added department.json for {named} departments. Edit it to rename a department or change its icon.");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -61,6 +64,22 @@ namespace FivePRS.Server
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, Serialize(ConfigManager.DefaultRanks(department)));
+                created++;
+            }
+
+            return created;
+        }
+
+        public static int CreateMissingInfo(string resourcePath)
+        {
+            var created = 0;
+            foreach (var department in ConfigManager.Departments)
+            {
+                var path = Resolve(resourcePath, ConfigFiles.Department(department, ConfigFiles.Info));
+                if (File.Exists(path)) continue;
+
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, Serialize(ConfigManager.DefaultInfo(department)));
                 created++;
             }
 

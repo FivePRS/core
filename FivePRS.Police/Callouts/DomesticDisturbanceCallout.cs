@@ -95,6 +95,19 @@ namespace FivePRS.Police.Callouts
 
         public override async Task OnCalloutAccepted(CancellationToken ct)
         {
+            var blip         = TrackBlip(World.CreateBlip(_scenePos));
+            blip.Sprite      = BlipSprite.Safehouse;
+            blip.Color       = BlipColor.Orange;
+            blip.Name        = "Domestic Disturbance";
+            blip.IsShortRange = false;
+            blip.ShowRoute   = true;
+
+            ClientBrain.ShowNotification(
+                $"~b~Domestic Disturbance~w~ | Respond to scene. " +
+                (_profile == AggressorProfile.Armed ? "~r~Weapon reported~w~." : ""));
+
+            await WaitForArrivalAsync(_scenePos, SpawnDistance, ct);
+
             var aggModel = new Model(_aggressorModel);
             if (!await aggModel.Request(7_000)) { CalloutFailed(); return; }
 
@@ -110,30 +123,30 @@ namespace FivePRS.Police.Callouts
             vicModel.MarkAsNoLongerNeeded();
             if (_victim is null || !_victim.Exists()) { CalloutFailed(); return; }
 
-            var blip         = TrackBlip(World.CreateBlip(_scenePos));
-            blip.Sprite      = BlipSprite.Safehouse;
-            blip.Color       = BlipColor.Orange;
-            blip.Name        = "Domestic Disturbance";
-            blip.IsShortRange = false;
-            blip.ShowRoute   = true;
-
             _aggressor.BlockPermanentEvents = true;
             _victim.BlockPermanentEvents    = true;
 
-            API.TaskCombatPed(_aggressor.Handle, _victim.Handle, 0, 16);
-
-            API.TaskSmartFleePed(_victim.Handle, _aggressor.Handle, 100f, -1, false, false);
+            API.TaskTurnPedToFaceEntity(_aggressor.Handle, _victim.Handle, -1);
+            API.TaskTurnPedToFaceEntity(_victim.Handle, _aggressor.Handle, -1);
 
             if (_profile == AggressorProfile.Armed)
             {
                 API.GiveWeaponToPed(_aggressor.Handle, _threatWeapon, 1, false, true);
             }
 
-            ClientBrain.ShowNotification(
-                $"~b~Domestic Disturbance~w~ | Respond to scene. " +
-                (_profile == AggressorProfile.Armed ? "~r~Weapon reported~w~." : ""));
+            if (!await WaitUntilWitnessedAsync(_aggressor, ct))
+            {
+                CalloutFailed();
+                return;
+            }
 
-            bool arrived = await WaitForArrivalAsync(ct);
+            if (_profile != AggressorProfile.Peaceful && _victim.Exists())
+            {
+                API.TaskCombatPed(_aggressor.Handle, _victim.Handle, 0, 16);
+                API.TaskSmartFleePed(_victim.Handle, _aggressor.Handle, 40f, -1, false, false);
+            }
+
+            bool arrived = await WaitForSceneAsync(ct);
             if (!arrived) return;
 
             switch (_profile)
@@ -150,14 +163,15 @@ namespace FivePRS.Police.Callouts
             }
         }
 
-        private async Task<bool> WaitForArrivalAsync(CancellationToken ct)
+        private async Task<bool> WaitForSceneAsync(CancellationToken ct)
         {
             const float ArrivalDistM = 25.0f;
             const int   PollMs       = 500;
 
             while (!ct.IsCancellationRequested)
             {
-                var dist = Vector3.Distance(Game.PlayerPed.Position, _scenePos);
+                var target = _aggressor is not null && _aggressor.Exists() ? _aggressor.Position : _scenePos;
+                var dist   = Vector3.Distance(Game.PlayerPed.Position, target);
                 if (dist <= ArrivalDistM) return true;
 
                 ClientBrain.ShowHelp($"~b~Scene~w~ ~y~{dist:F0}m~w~ away — respond Code 3", PollMs + 50);

@@ -9,9 +9,10 @@
 <body>
   <main class="page">
     <div class="toolbar">
-      <div id="tabs" class="segmented medical-only">
+      <div id="tabs" class="segmented">
         <button type="button" class="active" data-tab="records">Records</button>
-        <button type="button" data-tab="reports">Reports <span id="draft-count" class="tab-count"></span></button>
+        <button type="button" class="medical-only" data-tab="reports">Reports <span id="draft-count" class="tab-count"></span></button>
+        <button type="button" class="police-only" data-tab="speed">Speed</button>
       </div>
       <form id="search" class="search">
         <div class="segmented">
@@ -64,6 +65,16 @@
           <p id="report-note" class="muted report-note"></p>
         </div>
       </section>
+    </div>
+
+    <div id="speed-view" class="speed" hidden>
+      <div class="card-head">
+        <h2 class="heading">Your speed clocks</h2>
+        <button id="clocks-refresh" type="button" class="button small">Refresh</button>
+      </div>
+      <p class="muted speed-hint">Every radar lock and lidar reading you take is kept here for 30 days. Cite opens the plate so you can pick the driver, and fills in the citation for you.</p>
+      <div id="clocks" class="clock-list"></div>
+      <p id="clocks-empty" class="empty" hidden>No clocks yet. Lock a radar antenna or take a lidar reading and it shows up here.</p>
     </div>
 
     <div id="records-view" class="columns">
