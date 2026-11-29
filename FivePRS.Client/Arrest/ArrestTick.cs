@@ -1,6 +1,7 @@
 ﻿using System.Threading.Tasks;
 using CitizenFX.Core;
 using CitizenFX.Core.Native;
+using FivePRS.Core.Events;
 
 namespace FivePRS.Client.Arrest
 {
@@ -20,6 +21,10 @@ namespace FivePRS.Client.Arrest
         public ArrestTick()
         {
             Tick += OnTickAsync;
+            EventHandlers[EventNames.LocalDutyChanged] += new System.Action<bool, int>((onDuty, _) =>
+            {
+                if (!onDuty && ArrestManager.HasCustody) ArrestManager.Uncuff();
+            });
         }
 
         private async Task OnTickAsync()

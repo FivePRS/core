@@ -106,7 +106,7 @@ namespace FivePRS.EMS
         private async Task TreatAsync()
         {
             Stage = PatientStage.Treating;
-            Game.PlayerPed.Task.TurnTo(_patient);
+            Game.PlayerPed.Task.TurnTo(_patient, 1_000);
 
             var treated = await Treatment.RunAsync(() => _patient.Exists() ? _patient.Position : (Vector3?)null, TreatMs, "Treating the patient");
             if (!treated)
@@ -123,9 +123,15 @@ namespace FivePRS.EMS
 
         private void Load(Vehicle vehicle)
         {
-            var seat = RearSeats.FirstOrDefault(s => API.IsVehicleSeatFree(vehicle.Handle, s));
+            var seat = RearSeats.Where(s => API.IsVehicleSeatFree(vehicle.Handle, s)).Cast<int?>().FirstOrDefault();
+            if (seat is null)
+            {
+                ClientBrain.ShowNotification("~r~No free seat~w~ for the patient in this vehicle.", "~b~EMS");
+                return;
+            }
+
             _patient.Task.ClearAll();
-            API.TaskWarpPedIntoVehicle(_patient.Handle, vehicle.Handle, seat);
+            API.TaskWarpPedIntoVehicle(_patient.Handle, vehicle.Handle, seat.Value);
 
             _transport = vehicle;
             _hospital  = Hospitals.Nearest(vehicle.Position);

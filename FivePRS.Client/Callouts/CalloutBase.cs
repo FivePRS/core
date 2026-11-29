@@ -239,6 +239,12 @@ namespace FivePRS.Client.Callouts
 
                     if (releaseToWorld)
                     {
+                        if (entity is Ped released && !released.IsDead)
+                        {
+                            released.BlockPermanentEvents = false;
+                            if (!released.IsInVehicle()) API.ClearPedTasks(released.Handle);
+                        }
+
                         var handle = entity.Handle;
                         API.SetEntityAsNoLongerNeeded(ref handle);
                     }

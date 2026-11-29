@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0-ptb.7] - 2026-11-28
+
+### Fixed
+- Cuffing someone no longer leaves you stuck facing them, able to turn but not walk. The same fix applies when treating a patient as EMS. Thanks to gunboatrebel for the report
+- Escorting a suspect into a vehicle uses a free rear seat, and says when both are taken, instead of always using the left rear seat even when someone is sitting there
+- Loading a patient no longer puts them in the front passenger seat when the rear seats are full. EMS is told there's no free seat instead
+- Going off duty with a suspect in custody releases them, instead of leaving them cuffed and following you
+- People at a callout scene go back to normal when the call ends, instead of standing frozen in place
+- Pressing the cuff key again during the cuff animation no longer starts a second cuff, and you can't cuff from inside a vehicle
+
 ## [0.9.0-ptb.6] - 2026-11-28
 
 ### Added
@@ -175,7 +185,8 @@ The first public test build.
 - Only Mission Row has armory, locker room and garage points
 - Back up your database before updating between test builds
 
-[Unreleased]: https://github.com/FivePRS/core/compare/v0.9.0-ptb.6...HEAD
+[Unreleased]: https://github.com/FivePRS/core/compare/v0.9.0-ptb.7...HEAD
+[0.9.0-ptb.7]: https://github.com/FivePRS/core/compare/v0.9.0-ptb.6...v0.9.0-ptb.7
 [0.9.0-ptb.6]: https://github.com/FivePRS/core/compare/v0.9.0-ptb.5...v0.9.0-ptb.6
 [0.9.0-ptb.5]: https://github.com/FivePRS/core/compare/v0.9.0-ptb.4...v0.9.0-ptb.5
 [0.9.0-ptb.4]: https://github.com/FivePRS/core/compare/v0.9.0-ptb.3...v0.9.0-ptb.4

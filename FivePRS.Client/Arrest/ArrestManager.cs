@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CitizenFX.Core;
 using CitizenFX.Core.Native;
@@ -23,12 +24,16 @@ namespace FivePRS.Client.Arrest
         public const float EscortRangeM  = 5.0f;
         public const float BookRangeM    = 5.0f;
 
+        private const int TurnMs = 1_000;
+
         private const string CuffAnimDict = "mp_arresting";
         private const string CuffAnimClip = "idle";
         private const string OfficerAnimDict = "mp_arresting";
         private const string OfficerAnimClip = "a_uncuff";
 
         private static readonly HashSet<int> _registeredSuspects = new();
+        private static readonly int[] RearSeats = { (int)VehicleSeat.LeftRear, (int)VehicleSeat.RightRear };
+        private static bool _cuffing;
 
         public static Ped?       CuffedPed  { get; private set; }
         public static ArrestState State     { get; private set; } = ArrestState.None;
@@ -59,6 +64,14 @@ namespace FivePRS.Client.Arrest
                 return false;
             }
 
+            if (_cuffing) return false;
+
+            if (Game.PlayerPed.IsInVehicle())
+            {
+                ClientBrain.ShowNotification("~r~Get out of the vehicle to cuff a suspect.");
+                return false;
+            }
+
             var suspect = FindNearestRegisteredSuspect();
             if (suspect is null)
             {
@@ -73,17 +86,31 @@ namespace FivePRS.Client.Arrest
 
         public static async Task CuffPedAsync(Ped suspect)
         {
-            if (suspect is null || !suspect.Exists() || HasCustody) return;
+            if (suspect is null || !suspect.Exists() || HasCustody || _cuffing) return;
             await ExecuteCuffSequenceAsync(suspect);
         }
 
         private static async Task ExecuteCuffSequenceAsync(Ped suspect)
         {
+            _cuffing = true;
+            try
+            {
+                await CuffSequenceAsync(suspect);
+            }
+            finally
+            {
+                _cuffing = false;
+            }
+        }
+
+        private static async Task CuffSequenceAsync(Ped suspect)
+        {
             var player = Game.PlayerPed;
 
-            player.Task.TurnTo(suspect);
-            suspect.Task.TurnTo(player);
+            player.Task.TurnTo(suspect, TurnMs);
+            suspect.Task.TurnTo(player, TurnMs);
             await BaseScript.Delay(400);
+            player.Task.ClearAll();
 
             await LoadAnimDictAsync(OfficerAnimDict);
             await player.Task.PlayAnimation(OfficerAnimDict, OfficerAnimClip,
@@ -164,10 +191,17 @@ namespace FivePRS.Client.Arrest
                 return false;
             }
 
+            var seat = RearSeats.Where(s => API.IsVehicleSeatFree(vehicle.Handle, s)).Cast<int?>().FirstOrDefault();
+            if (seat is null)
+            {
+                ClientBrain.ShowNotification("~r~No free rear seat~w~ in this vehicle.");
+                return false;
+            }
+
             var suspect = CuffedPed;
 
             suspect.Task.ClearAll();
-            API.TaskWarpPedIntoVehicle(suspect.Handle, vehicle.Handle, (int)VehicleSeat.LeftRear);
+            API.TaskWarpPedIntoVehicle(suspect.Handle, vehicle.Handle, seat.Value);
             await BaseScript.Delay(500);
 
             await ApplyCuffedAnimationAsync(suspect);
