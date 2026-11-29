@@ -4,6 +4,7 @@ using CitizenFX.Core;
 using CitizenFX.Core.Native;
 using FivePRS.Client;
 using FivePRS.Client.Arrest;
+using FivePRS.Client.Tasks;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Police;
 
@@ -32,6 +33,8 @@ namespace FivePRS.Police.TrafficStops
         private const float MaxPullOverTravel = 50f;
 
         private readonly Blip _blip;
+        private FootPursuitPace? _footPursuitPace;
+        private bool _surrenderedFromExhaustion;
 
         public TrafficStop(Ped driver, Vehicle? vehicle, int seed)
         {
@@ -140,6 +143,9 @@ namespace FivePRS.Police.TrafficStops
 
         public void Hold()
         {
+            _footPursuitPace?.Dispose();
+            _footPursuitPace = null;
+            _surrenderedFromExhaustion = false;
             Phase = StopPhase.Stopped;
 
             if (Vehicle is not null && DriverInVehicle)
@@ -168,9 +174,30 @@ namespace FivePRS.Police.TrafficStops
                 API.TaskVehicleDriveWander(Driver.Handle, Vehicle.Handle, 35f, RecklessDrivingStyle);
                 return;
             }
+            BeginFootFlight();
+        }
 
+        private void BeginFootFlight()
+        {
             API.SetPedFleeAttributes(Driver.Handle, 0, false);
             API.TaskSmartFleePed(Driver.Handle, Game.PlayerPed.Handle, 300f, -1, false, false);
+            _footPursuitPace = new FootPursuitPace(Driver);
+        }
+
+        public async Task UpdateFootFlightAsync()
+        {
+            if (DriverInVehicle || _surrenderedFromExhaustion) return;
+
+            if (_footPursuitPace is null)
+                BeginFootFlight();
+
+            if (_footPursuitPace?.Update() != true) return;
+
+            _footPursuitPace.Dispose();
+            _footPursuitPace = null;
+            _surrenderedFromExhaustion = true;
+            await TaskManager.AssignTaskAsync(Driver, PedTaskType.PutHandsUp);
+            ClientBrain.ShowNotification("~g~Suspect exhausted~w~ | Move in and arrest them.");
         }
 
         public void StepOut()
@@ -185,6 +212,9 @@ namespace FivePRS.Police.TrafficStops
 
         public async Task EndAsync(bool release)
         {
+            _footPursuitPace?.Dispose();
+            _footPursuitPace = null;
+            
             if (_blip.Exists()) _blip.Delete();
             if (Vehicle is not null && Vehicle.Exists()) API.SetVehicleIndicatorLights(Vehicle.Handle, RightIndicator, false);
 
@@ -195,6 +225,8 @@ namespace FivePRS.Police.TrafficStops
 
                 if (release && !Driver.IsDead)
                     await ReleaseAsync();
+                else if (_surrenderedFromExhaustion && !Driver.IsDead)
+                    TaskManager.ClearTasks(Driver);
 
                 if (Driver.Exists())
                 {

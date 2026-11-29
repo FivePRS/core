@@ -199,8 +199,6 @@ namespace FivePRS.Police.TrafficStops
                 return;
             }
 
-            var distance = Vector3.Distance(Game.PlayerPed.Position, stop.Anchor.Position);
-
             switch (stop.Phase)
             {
                 case StopPhase.PullingOver:
@@ -225,11 +223,17 @@ namespace FivePRS.Police.TrafficStops
                         return;
                     }
 
-                    if (distance > (stop.IsVehicleStop && stop.DriverInVehicle ? VehicleEscapeRange : FootEscapeRange))
+                    var inVehicle = stop.DriverInVehicle;
+                    var pursuitPosition = inVehicle ? stop.Anchor.Position : stop.Driver.Position;
+                    var pursuitDistance = Vector3.Distance(Game.PlayerPed.Position, pursuitPosition);
+                    if (pursuitDistance > (inVehicle ? VehicleEscapeRange : FootEscapeRange))
                         await EndAsync(false, "~r~The suspect got away.");
+                    else
+                        await stop.UpdateFootFlightAsync();
                     break;
 
                 case StopPhase.Stopped:
+                    var distance = Vector3.Distance(Game.PlayerPed.Position, stop.Anchor.Position);
                     if (distance > AbandonRange)
                     {
                         await EndAsync(true, $"You left the stop, so {Noun(stop)} was released.");
