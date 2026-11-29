@@ -200,8 +200,9 @@ namespace FivePRS.Client.Callouts
 
                 var dist = Vector3.Distance(Game.PlayerPed.Position, suspect.Position);
 
-                var exhausted = pace.Update();
-                if (dist <= catchDistM || exhausted)
+                var cornered = dist <= catchDistM;
+                var exhausted = !cornered && pace.Update();
+                if (cornered || exhausted)
                 {
                     pace.Dispose();
                     await TaskManager.AssignTaskAsync(suspect, PedTaskType.PutHandsUp);
