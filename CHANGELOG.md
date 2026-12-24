@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- FivePRS now runs on FiveM for GTA V Enhanced. It is built on .NET 10 with the CitizenFX.FiveM 0.0.5-alpha packages instead of CitizenFX.Core, and no longer runs on GTA V Legacy servers
+- Plugins, callouts and terminal apps must be rebuilt as net10.0 class libraries against `CitizenFX.FiveM.Client` 0.0.5-alpha. Scripts implement `IScript` instead of subclassing `BaseScript`; `Ped`, `Vehicle`, `Blip`, `Model`, `World` and `Game` are in `FivePRS.Client.Gta`, and `Vector3` is `System.Numerics.Vector3`
+- SQLite moved into `server/FivePRS.Server.Sqlite.dll`, loaded only when `fiveprs_db_type` is `sqlite`. Servers with `sv_enableCoreclrSandboxing 1` must use MySQL or MariaDB, because the sandbox blocks SQLite's native library
+
 ## [0.9.0-ptb.7] - 2026-11-28
 
 ### Fixed

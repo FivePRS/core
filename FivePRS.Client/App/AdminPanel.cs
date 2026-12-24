@@ -14,7 +14,20 @@ namespace FivePRS.Client.App
 
         public static bool IsAvailable => _state is not null;
 
-        public static void SetState(string json) => _state = JsonConvert.DeserializeObject<AdminState>(json);
+        public static void SetState(string json)
+        {
+            var state = JsonConvert.DeserializeObject<AdminState>(json);
+            if (state is not null)
+            {
+                state.Addons = state.Addons
+                    .Concat(DropInAddons.Loaded())
+                    .OrderByDescending(addon => addon.Official)
+                    .ThenBy(addon => addon.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
+            _state = state;
+        }
 
         public static void Request() => ClientEvents.TriggerServer(EventNames.ServerAdminRequest, _state?.Query ?? string.Empty);
 

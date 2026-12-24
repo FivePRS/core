@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
@@ -23,14 +25,14 @@ namespace FivePRS.Server
 
         private void RegisterRosterEvents()
         {
-            EventHandlers[EventNames.ServerAdminRequest]   += new Action<Player, string>(OnAdminRequest);
-            EventHandlers[EventNames.ServerAdminRosterSet] += new Action<Player, string, int, bool, string>(OnAdminRosterSet);
-            EventHandlers[EventNames.ServerAdminAction]    += new Action<Player, string, string, string, string>(OnAdminAction);
+            API.OnNetEvent(EventNames.ServerAdminRequest, new Action<Player, string>(OnAdminRequest));
+            API.OnNetEvent(EventNames.ServerAdminRosterSet, new Action<Player, string, int, bool, string>(OnAdminRosterSet));
+            API.OnNetEvent(EventNames.ServerAdminAction, new Action<Player, string, string, string, string>(OnAdminAction));
         }
 
         private async void OnAdminAction([FromSource] Player player, string action, string target, string value, string query)
         {
-            if (!_permissions.IsAdmin(player.Handle) || !Allow(player, "admin", l => l.Admin)) return;
+            if (!_permissions.IsAdmin(player.StrHandle) || !Allow(player, "admin", l => l.Admin)) return;
 
             target = (target ?? string.Empty).Trim();
             value  = (value ?? string.Empty).Trim();
@@ -64,7 +66,7 @@ namespace FivePRS.Server
         {
             if (!int.TryParse(target, out var id) || !TryGetPlayer(id, out var player)) return TargetNotFound(target);
 
-            var position = API.GetEntityCoords(API.GetPlayerPed(player.Handle));
+            var position = Native.GetEntityCoords(Native.GetPlayerPed(player.StrHandle));
             if (position == Vector3.Zero) return CommandResult.Failed("Teleporting needs OneSync to find the player.");
 
             TriggerClientEvent(admin, EventNames.ClientAdminTeleport, position.X, position.Y, position.Z);
@@ -80,13 +82,13 @@ namespace FivePRS.Server
 
         private async void OnAdminRequest([FromSource] Player player, string query)
         {
-            if (!_permissions.IsAdmin(player.Handle) || !Allow(player, "admin", l => l.Admin)) return;
+            if (!_permissions.IsAdmin(player.StrHandle) || !Allow(player, "admin", l => l.Admin)) return;
             await SendAdminStateAsync(player, TrimQuery(query));
         }
 
         private async void OnAdminRosterSet([FromSource] Player player, string license, int departmentId, bool granted, string query)
         {
-            if (!_permissions.IsAdmin(player.Handle) || _roster is null || !Allow(player, "admin", l => l.Admin)) return;
+            if (!_permissions.IsAdmin(player.StrHandle) || _roster is null || !Allow(player, "admin", l => l.Admin)) return;
             if (!IsLicense(license)) return;
             query = TrimQuery(query);
             if (!Enum.IsDefined(typeof(Department), departmentId) || departmentId == (int)Department.None) return;
@@ -135,7 +137,7 @@ namespace FivePRS.Server
             Notify(target, $"~o~Roster~w~ | You were removed from {ConfigManager.DisplayName(department)}.");
 
             if (TryGetCached(target, out _, out var data) && data.IsOnDuty && data.Department == department &&
-                !_permissions.CanJoinDepartment(target.Handle, department))
+                !_permissions.CanJoinDepartment(target.StrHandle, department))
             {
                 await SetDutyAsync(target, data, false);
             }

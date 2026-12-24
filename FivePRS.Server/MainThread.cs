@@ -21,13 +21,13 @@ namespace FivePRS.Server
             Drain();
         }
 
-        public static bool IsCurrent => !_enabled || (_threadId != 0 && Thread.CurrentThread.ManagedThreadId == _threadId);
+        public static bool IsCurrent => !_enabled || (_threadId != 0 && Environment.CurrentManagedThreadId == _threadId);
 
         public static Awaitable Resume() => default;
 
         public static void Tick()
         {
-            _threadId = Thread.CurrentThread.ManagedThreadId;
+            _threadId = Environment.CurrentManagedThreadId;
             Drain();
         }
 

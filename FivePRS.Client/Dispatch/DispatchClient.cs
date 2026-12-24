@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
@@ -12,7 +13,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Client.Dispatch
 {
-    public class DispatchClient : BaseScript
+    public class DispatchClient : IScript
     {
         private static readonly Logger Log = Logger.For("Dispatch");
 
@@ -27,15 +28,15 @@ namespace FivePRS.Client.Dispatch
 
         public DispatchClient()
         {
-            EventHandlers[EventNames.ClientDispatchSnapshot] += new Action<string>(OnSnapshot);
-            EventHandlers[EventNames.ClientNotify]           += new Action<string>(message => ClientBrain.ShowNotification(message));
-            EventHandlers[EventNames.LocalDutyChanged]       += new Action<bool, int>(OnDutyChanged);
+            API.OnNetEvent(EventNames.ClientDispatchSnapshot, new Action<string>(OnSnapshot));
+            API.OnNetEvent(EventNames.ClientNotify, new Action<string>(message => ClientBrain.ShowNotification(message)));
+            API.OnEvent(EventNames.LocalDutyChanged, new Action<bool, int>(OnDutyChanged));
 
-            API.RegisterCommand("er_calls",  new Action<int, List<object>, string>(OnCallsCommand),  false);
-            API.RegisterCommand("er_attach", new Action<int, List<object>, string>(OnAttachCommand), false);
-            API.RegisterCommand("er_status", new Action<int, List<object>, string>(OnStatusCommand), false);
-            API.RegisterCommand(KeyCommands.AiCallouts, new Action<int, List<object>, string>((_, __, ___) => AiCallouts.Toggle()), false);
-            API.RegisterKeyMapping(KeyCommands.AiCallouts, "FivePRS: Toggle AI callouts", "keyboard", "");
+            CommandRegistry.Register("er_calls",  new Action<int, List<object>, string>(OnCallsCommand),  false);
+            CommandRegistry.Register("er_attach", new Action<int, List<object>, string>(OnAttachCommand), false);
+            CommandRegistry.Register("er_status", new Action<int, List<object>, string>(OnStatusCommand), false);
+            CommandRegistry.Register(KeyCommands.AiCallouts, new Action<int, List<object>, string>((_, __, ___) => AiCallouts.Toggle()), false);
+            KeyMappings.Register(KeyCommands.AiCallouts, "FivePRS: Toggle AI callouts", "");
         }
 
         private void OnSnapshot(string json)
@@ -55,7 +56,7 @@ namespace FivePRS.Client.Dispatch
             {
                 var call = Snapshot.Calls.FirstOrDefault(c => c.Id == callId);
                 if (call is not null && call.PrimaryUnit != Game.Player.ServerId && (call.X != 0f || call.Y != 0f))
-                    API.SetNewWaypoint(call.X, call.Y);
+                    Native.SetNewWaypoint(call.X, call.Y);
             }
             _lastCallId = callId;
 

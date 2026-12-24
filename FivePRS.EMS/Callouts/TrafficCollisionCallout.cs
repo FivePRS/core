@@ -1,9 +1,10 @@
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Models;
 
 namespace FivePRS.EMS.Callouts
@@ -52,11 +53,11 @@ namespace FivePRS.EMS.Callouts
             model.MarkAsNoLongerNeeded();
             if (vehicle is null || !vehicle.Exists()) return null;
 
-            API.SetVehicleEngineHealth(vehicle.Handle, 150f);
-            API.SetVehicleDamage(vehicle.Handle, 0f, 1.5f, 0.3f, 800f, 300f, true);
-            API.SmashVehicleWindow(vehicle.Handle, 0);
-            API.SmashVehicleWindow(vehicle.Handle, 1);
-            API.SetVehicleDoorsLocked(vehicle.Handle, 2);
+            Native.SetVehicleEngineHealth(vehicle.Handle, 150f);
+            Native.SetVehicleDamage(vehicle.Handle, 0f, 1.5f, 0.3f, 800f, 300f, true);
+            Native.SmashVehicleWindow(vehicle.Handle, 0);
+            Native.SmashVehicleWindow(vehicle.Handle, 1);
+            Native.SetVehicleDoorsLocked(vehicle.Handle, 2);
             vehicle.IsEngineRunning = false;
             return vehicle;
         }

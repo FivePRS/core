@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -38,6 +39,21 @@ namespace FivePRS.Tests
                 .ToList();
 
             Assert.DoesNotContain("FivePRS.Native", references);
+        }
+
+        [Fact]
+        public void ServerAssembly_DoesNotReferenceSqlite()
+        {
+            using var stream = File.OpenRead(typeof(SqlStore).Assembly.Location);
+            using var pe = new PEReader(stream);
+            var metadata = pe.GetMetadataReader();
+
+            var references = metadata.AssemblyReferences
+                .Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name))
+                .ToList();
+
+            Assert.DoesNotContain(references, name =>
+                name == "FivePRS.Server.Sqlite" || name.StartsWith("Microsoft.Data.Sqlite", StringComparison.Ordinal) || name.StartsWith("SQLitePCLRaw", StringComparison.Ordinal));
         }
     }
 }

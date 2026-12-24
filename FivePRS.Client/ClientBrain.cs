@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client.Agency;
 using FivePRS.Client.App;
 using FivePRS.Client.Arrest;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
@@ -17,7 +18,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Client
 {
-    public class ClientBrain : BaseScript
+    public class ClientBrain : IScript
     {
         private static readonly Logger Log = Logger.For("Client");
 
@@ -25,42 +26,43 @@ namespace FivePRS.Client
 
         public ClientBrain()
         {
-            Logger.DebugEnabled = string.Equals(API.GetConvar("fiveprs_debug", "false"), "true", StringComparison.OrdinalIgnoreCase);
+            SafeSynchronizationContext.Install();
+            Logger.DebugEnabled = string.Equals(Native.GetConvar("fiveprs_debug", "false"), "true", StringComparison.OrdinalIgnoreCase);
             Logger.ClearSinks();
-            Logger.AddSink(new ConsoleSink(message => Debug.WriteLine(message), "Add setr fiveprs_debug true to server.cfg for full error details."));
+            Logger.AddSink(new ConsoleSink(message => API.Log.Info(message), "Add setr fiveprs_debug true to server.cfg for full error details."));
 
-            var res = API.GetCurrentResourceName();
-            ConfigManager.LoadAll(path => API.LoadResourceFile(res, path));
+            var res = Native.GetCurrentResourceName();
+            ConfigManager.LoadAll(path => Native.LoadResourceFile(res, path));
 
-            EventHandlers[EventNames.ClientReceivePlayerData] += new Action<string>(OnReceivePlayerData);
-            EventHandlers[EventNames.ClientDutyStatusChanged] += new Action<bool, int>(OnDutyStatusChanged);
-            EventHandlers[EventNames.ClientCalloutOffered]    += new Action<string>(OnCalloutOffered);
-            EventHandlers[EventNames.ClientRankedUp]          += new Action<int>(OnRankedUp);
-            EventHandlers[EventNames.ClientEndCallout]        += new Action(() => CalloutDispatcher.EndCalloutPressed = true);
-            EventHandlers["onClientResourceStop"]             += new Action<string>(OnResourceStop);
+            API.OnNetEvent(EventNames.ClientReceivePlayerData, new Action<string>(OnReceivePlayerData));
+            API.OnNetEvent(EventNames.ClientDutyStatusChanged, new Action<bool, int>(OnDutyStatusChanged));
+            API.OnNetEvent(EventNames.ClientCalloutOffered, new Action<string>(OnCalloutOffered));
+            API.OnNetEvent(EventNames.ClientRankedUp, new Action<int>(OnRankedUp));
+            API.OnNetEvent(EventNames.ClientEndCallout, new Action(() => CalloutDispatcher.EndCalloutPressed = true));
+            API.OnEvent("onClientResourceStop", new Action<string>(OnResourceStop));
 
-            API.RegisterCommand(KeyCommands.Accept, new Action<int, List<object>, string>((_, __, ___) =>
+            CommandRegistry.Register(KeyCommands.Accept, new Action<int, List<object>, string>((_, __, ___) =>
             {
                 CalloutDispatcher.AcceptPressed = true;
             }), false);
-            API.RegisterCommand(KeyCommands.Decline, new Action<int, List<object>, string>((_, __, ___) =>
+            CommandRegistry.Register(KeyCommands.Decline, new Action<int, List<object>, string>((_, __, ___) =>
             {
                 CalloutDispatcher.DeclinePressed = true;
             }), false);
-            API.RegisterCommand(KeyCommands.EndCall, new Action<int, List<object>, string>((_, __, ___) =>
+            CommandRegistry.Register(KeyCommands.EndCall, new Action<int, List<object>, string>((_, __, ___) =>
             {
                 CalloutDispatcher.EndCalloutPressed = true;
             }), false);
 
-            API.RegisterCommand(KeyCommands.Cuff, new Action<int, List<object>, string>(async (_, __, ___) =>
+            CommandRegistry.Register(KeyCommands.Cuff, new Action<int, List<object>, string>(async (_, __, ___) =>
             {
                 await ArrestManager.TryCuffNearestAsync();
             }), false);
-            API.RegisterCommand(KeyCommands.Uncuff, new Action<int, List<object>, string>((_, __, ___) =>
+            CommandRegistry.Register(KeyCommands.Uncuff, new Action<int, List<object>, string>((_, __, ___) =>
             {
                 ArrestManager.Uncuff();
             }), false);
-            API.RegisterCommand(KeyCommands.Escort, new Action<int, List<object>, string>(async (_, __, ___) =>
+            CommandRegistry.Register(KeyCommands.Escort, new Action<int, List<object>, string>(async (_, __, ___) =>
             {
                 if (ArrestManager.IsEscorted && !Game.PlayerPed.IsInVehicle())
                 {
@@ -76,7 +78,7 @@ namespace FivePRS.Client
                 }
                 await ArrestManager.EscortToVehicleAsync(vehicle);
             }), false);
-            API.RegisterCommand("er_profile", new Action<int, List<object>, string>((_, __, ___) =>
+            CommandRegistry.Register("er_profile", new Action<int, List<object>, string>((_, __, ___) =>
             {
                 if (!DutyPanel.IsLoaded)
                 {
@@ -90,7 +92,7 @@ namespace FivePRS.Client
                     $"~b~{d.Name}~w~ | {agency} | {d.RankName()}~n~~g~" +
                     (!d.UsesXp ? ConfigManager.DisplayName(d.Department) : d.Ladder().IsTop(d.Rank) ? "Top rank" : $"XP: {d.XP} / {d.Ladder().XpToNext(d.Rank)}"));
             }), false);
-            API.RegisterCommand("er_help", new Action<int, List<object>, string>((_, __, ___) =>
+            CommandRegistry.Register("er_help", new Action<int, List<object>, string>((_, __, ___) =>
             {
                 ShowNotification(
                     "~y~FivePRS Commands~w~~n~" +
@@ -110,19 +112,19 @@ namespace FivePRS.Client
                     "~b~/fprs_coords [armory|locker|garage|parking]~w~ — Copy your position for stations.json");
             }), false);
 
-            API.RegisterKeyMapping(KeyCommands.Accept,  "FivePRS: Accept callout",            "keyboard", "Y");
-            API.RegisterKeyMapping(KeyCommands.Decline, "FivePRS: Decline callout",           "keyboard", "N");
-            API.RegisterKeyMapping(KeyCommands.EndCall, "FivePRS: End active callout",        "keyboard", "END");
-            API.RegisterKeyMapping(KeyCommands.Cuff,    "FivePRS: Cuff nearest suspect",      "keyboard", "G");
-            API.RegisterKeyMapping(KeyCommands.Uncuff,  "FivePRS: Release cuffed suspect",    "keyboard", "");
-            API.RegisterKeyMapping(KeyCommands.Escort,  "FivePRS: Escort suspect to vehicle", "keyboard", "H");
-            API.RegisterKeyMapping("er_profile",     "FivePRS: View rank and XP",            "keyboard", "F6");
-            API.RegisterKeyMapping("er_help",        "FivePRS: Show command list",           "keyboard", "");
+            KeyMappings.Register(KeyCommands.Accept,  "FivePRS: Accept callout",            "Y");
+            KeyMappings.Register(KeyCommands.Decline, "FivePRS: Decline callout",           "N");
+            KeyMappings.Register(KeyCommands.EndCall, "FivePRS: End active callout",        "END");
+            KeyMappings.Register(KeyCommands.Cuff,    "FivePRS: Cuff nearest suspect",      "G");
+            KeyMappings.Register(KeyCommands.Uncuff,  "FivePRS: Release cuffed suspect",    "");
+            KeyMappings.Register(KeyCommands.Escort,  "FivePRS: Escort suspect to vehicle", "H");
+            KeyMappings.Register("er_profile",     "FivePRS: View rank and XP",            "F6");
+            KeyMappings.Register("er_help",        "FivePRS: Show command list",           "");
 
-            Exports.Add("getState", new Func<IDictionary<string, object>>(PublicState.Build));
+            API.Exports.Local.Set("getState", new Func<IDictionary<string, object>>(PublicState.Build));
 
-            Tick += WaitForSpawnTick;
-            Tick += DrawHelpTick;
+            Ticks.Add(WaitForSpawnTick);
+            Ticks.Add(DrawHelpTick);
 
             CreateNotificationLogo(res, ConfigManager.Settings.Branding.NotificationLogo);
         }
@@ -131,10 +133,10 @@ namespace FivePRS.Client
         {
             if (Game.PlayerPed.Exists() && Game.PlayerPed.Handle != 0)
             {
-                Tick -= WaitForSpawnTick;
+                Ticks.Remove(WaitForSpawnTick);
                 ClientEvents.TriggerServer(EventNames.ServerPlayerConnected);
             }
-            await Delay(500);
+            await API.Delay(500);
         }
 
         private void OnReceivePlayerData(string json)
@@ -186,32 +188,32 @@ namespace FivePRS.Client
         {
             if (string.IsNullOrWhiteSpace(url)) return;
 
-            _logoDui = API.CreateDui($"nui://{resource}/nui/dui-image.html#{url}", NotificationLogoSize, NotificationLogoSize);
+            _logoDui = Native.CreateDui($"nui://{resource}/nui/dui-image.html#{url}", NotificationLogoSize, NotificationLogoSize);
 
-            var until = API.GetGameTimer() + DuiTimeoutMs;
-            while (!API.IsDuiAvailable(_logoDui))
+            var until = Native.GetGameTimer() + DuiTimeoutMs;
+            while (!Native.IsDuiAvailable(_logoDui))
             {
-                if (API.GetGameTimer() > until)
+                if (Native.GetGameTimer() > until)
                 {
                     Log.Warn($"The notification logo didn't load from {url}.");
                     return;
                 }
 
-                await Delay(100);
+                await API.Delay(100);
             }
 
-            var name = $"fiveprs_logo_{API.GetGameTimer()}";
-            var txd = API.CreateRuntimeTxd(name);
-            API.CreateRuntimeTextureFromDuiHandle(txd, name, API.GetDuiHandle(_logoDui));
+            var name = $"fiveprs_logo_{Native.GetGameTimer()}";
+            var txd = Native.CreateRuntimeTxd(name);
+            Native.CreateRuntimeTextureFromDuiHandle(txd, name, Native.GetDuiHandle(_logoDui));
             _logoTxd = name;
             Log.Debug("Notification logo ready.");
         }
 
         private void OnResourceStop(string resourceName)
         {
-            if (resourceName != API.GetCurrentResourceName() || _logoDui == 0) return;
+            if (resourceName != Native.GetCurrentResourceName() || _logoDui == 0) return;
 
-            API.DestroyDui(_logoDui);
+            Native.DestroyDui(_logoDui);
             _logoDui = 0;
         }
 
@@ -225,31 +227,31 @@ namespace FivePRS.Client
                 if (split > 0) body = message.Substring(split + SubjectSeparator.Length);
             }
 
-            API.SetNotificationTextEntry(LongTextEntry);
+            Native.SetNotificationTextEntry(LongTextEntry);
             AddLongText(body);
-            API.SetNotificationMessage(_logoTxd, _logoTxd, false, 0, NotificationSender, subject);
-            API.DrawNotification(false, true);
+            Native.SetNotificationMessage(_logoTxd, _logoTxd, false, 0, NotificationSender, subject);
+            Native.DrawNotification(false, true);
         }
 
         public static void ShowHelp(string message, int durationMs)
         {
             _helpText  = message;
-            _helpUntil = API.GetGameTimer() + Math.Max(durationMs, MinHelpDurationMs);
+            _helpUntil = Native.GetGameTimer() + Math.Max(durationMs, MinHelpDurationMs);
         }
 
         private Task DrawHelpTick()
         {
-            if (_helpText is null) return Delay(50);
+            if (_helpText is null) return API.Delay(50);
 
-            if (API.GetGameTimer() > _helpUntil)
+            if (Native.GetGameTimer() > _helpUntil)
             {
                 _helpText = null;
-                return Delay(50);
+                return API.Delay(50);
             }
 
-            API.BeginTextCommandDisplayHelp(LongTextEntry);
+            Native.BeginTextCommandDisplayHelp(LongTextEntry);
             AddLongText(_helpText);
-            API.EndTextCommandDisplayHelp(0, false, false, -1);
+            Native.EndTextCommandDisplayHelp(0, false, false, -1);
             return Task.FromResult(0);
         }
 
@@ -260,7 +262,7 @@ namespace FivePRS.Client
         private const string SubjectSeparator = " | ";
         private const int MinHelpDurationMs = 100;
 
-        private static long _logoDui;
+        private static int _logoDui;
         private static string _logoTxd = string.Empty;
         private static string? _helpText;
         private static int _helpUntil;
@@ -268,7 +270,7 @@ namespace FivePRS.Client
         private static void AddLongText(string text)
         {
             foreach (var part in GameText.SplitComponents(text))
-                API.AddTextComponentSubstringPlayerName(part);
+                Native.AddTextComponentSubstringPlayerName(part);
         }
     }
 }

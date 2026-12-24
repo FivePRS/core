@@ -1,5 +1,5 @@
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using System.Numerics;
+using CitizenFX.FiveM.Client;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Events;
 using Newtonsoft.Json;
@@ -13,11 +13,10 @@ namespace FivePRS.Client
 
         public static string Describe(Vector3 position)
         {
-            uint street = 0, crossing = 0;
-            API.GetStreetNameAtCoord(position.X, position.Y, position.Z, ref street, ref crossing);
+            Native.GetStreetNameAtCoord(position.X, position.Y, position.Z, out var street, out _);
 
-            var road = API.GetStreetNameFromHashKey(street);
-            var zone = API.GetLabelText(API.GetNameOfZone(position.X, position.Y, position.Z));
+            var road = Native.GetStreetNameFromHashKey(unchecked((uint)street));
+            var zone = Native.GetLabelText(Native.GetNameOfZone(position.X, position.Y, position.Z));
             if (string.IsNullOrEmpty(zone) || zone == "NULL") return road;
             return string.IsNullOrEmpty(road) ? zone : $"{road}, {zone}";
         }

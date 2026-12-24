@@ -3,8 +3,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
 using FivePRS.Core.Config;
 using FivePRS.Core.Updates;
 using FivePRS.Server.Http;
@@ -27,19 +27,19 @@ namespace FivePRS.Server
         private void RegisterUpdates()
         {
             RegisterAdminCommand("fiveprs_update", "", 0, DownloadUpdateAsync);
-            Tick += UpdateCheckTickAsync;
+            API.EveryTick(UpdateCheckTickAsync);
         }
 
         private static ReleaseVersion InstalledVersion()
         {
-            var text = API.GetResourceMetadata(Resource.Name, "version", 0);
+            var text = Native.GetResourceMetadata(Resource.Name, "version", 0);
             return ReleaseVersion.TryParse(text, out var version) ? version : ReleaseVersion.Zero;
         }
 
         private async Task UpdateCheckTickAsync()
         {
             var settings = ConfigManager.Settings.Updates;
-            await Delay(_updateChecked ? Math.Max(1, settings.CheckIntervalHours) * 3_600_000 : FirstUpdateCheckDelayMs);
+            await API.Delay(_updateChecked ? Math.Max(1, settings.CheckIntervalHours) * 3_600_000 : FirstUpdateCheckDelayMs);
             if (settings.CheckForUpdates) await CheckForUpdateAsync();
         }
 
@@ -75,7 +75,7 @@ namespace FivePRS.Server
                 Log.Info($"  {line}");
             Log.Info($"Release notes: {_availableUpdate.Url}");
 
-            foreach (var player in Players.Where(player => _permissions.IsAdmin(player.Handle)))
+            foreach (var player in Players.Where(player => _permissions.IsAdmin(player.StrHandle)))
                 NotifyUpdate(player);
         }
 
@@ -130,7 +130,6 @@ namespace FivePRS.Server
 
         private static string ExtractRelease(string zipPath, string target)
         {
-            if (Directory.Exists(target)) Directory.Delete(target, true);
             Directory.CreateDirectory(target);
 
             var root = Path.GetFullPath(target);

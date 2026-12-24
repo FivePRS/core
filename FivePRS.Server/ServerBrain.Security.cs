@@ -1,5 +1,5 @@
 using System;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server.Entities;
 using FivePRS.Core.Config;
 using FivePRS.Server.Security;
 
@@ -13,9 +13,9 @@ namespace FivePRS.Server
 
         private bool Allow(Player player, string bucket, Func<RateLimitSettings, RateLimit> limit)
         {
-            var result = _rateLimiter.Check(player.Handle, bucket, limit(ConfigManager.Settings.RateLimits));
+            var result = _rateLimiter.Check(player.StrHandle, bucket, limit(ConfigManager.Settings.RateLimits));
             if (result == RateLimitResult.LimitedFirst)
-                Log.Warn($"{player.Name} ({player.Handle}) is sending too many {bucket} requests. Ignoring them for now.");
+                Log.Warn($"{player.Name} ({player.StrHandle}) is sending too many {bucket} requests. Ignoring them for now.");
             return result == RateLimitResult.Allowed;
         }
 

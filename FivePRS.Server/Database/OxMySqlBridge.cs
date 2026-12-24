@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
 using FivePRS.Core.Events;
 
 namespace FivePRS.Server.Database
@@ -19,21 +18,21 @@ namespace FivePRS.Server.Database
         public async Task ConnectAsync()
         {
             await MainThread.Resume();
-            if (string.IsNullOrWhiteSpace(API.GetConvar("mysql_connection_string", "")))
+            if (string.IsNullOrWhiteSpace(Native.GetConvar("mysql_connection_string", "")))
                 throw new DatabaseSetupException(
                     "fiveprs_db_type is mysql, but mysql_connection_string isn't set. FivePRS uses oxmysql for MySQL and MariaDB, and oxmysql reads its connection from that convar. " +
                     "Add set mysql_connection_string \"mysql://user:password@localhost/fiveprs\" to server.cfg, above ensure oxmysql.");
 
             var waited = 0;
-            while (API.GetResourceState(Resource) != "started")
+            while (Native.GetResourceState(Resource) != "started")
             {
-                var state = API.GetResourceState(Resource);
+                var state = Native.GetResourceState(Resource);
                 if (state == "missing")
                     throw new DatabaseSetupException("fiveprs_db_type is mysql, but oxmysql isn't installed. Download it from https://github.com/overextended/oxmysql/releases and add ensure oxmysql above ensure fiveprs in server.cfg.");
                 if (waited >= StartWaitMs)
                     throw new DatabaseSetupException($"fiveprs_db_type is mysql, but oxmysql is {state}, not started. Add ensure oxmysql above ensure fiveprs in server.cfg.");
 
-                await BaseScript.Delay(500);
+                await API.Delay(500);
                 await MainThread.Resume();
                 waited += 500;
             }
@@ -61,9 +60,9 @@ namespace FivePRS.Server.Database
 
             try
             {
-                BaseScript.TriggerEvent(EventNames.LocalDbRequest, id, kind, sql, parameters);
+                API.EmitLocal(EventNames.LocalDbRequest, id, kind, sql, parameters);
 
-                var finished = await Task.WhenAny(completion.Task, BaseScript.Delay(timeoutMs));
+                var finished = await Task.WhenAny(completion.Task, API.Delay(timeoutMs));
                 await MainThread.Resume();
                 if (finished != completion.Task)
                     throw new TimeoutException($"oxmysql didn't answer within {timeoutMs / 1000} seconds.");

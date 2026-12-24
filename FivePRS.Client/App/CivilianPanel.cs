@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using System.Numerics;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Terminal;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
@@ -70,18 +71,18 @@ namespace FivePRS.Client.App
         public static void ShowLicense(IDictionary<string, object> data)
         {
             var me       = Game.PlayerPed.Position;
-            var self     = API.PlayerId();
+            var self     = Native.PlayerId();
             var nearest  = -1;
             var distance = ShowCardRangeM;
 
             for (var player = 0; player < MaxPlayerSlots; player++)
             {
-                if (player == self || !API.NetworkIsPlayerActive(player)) continue;
+                if (player == self || !Native.NetworkIsPlayerActive(player)) continue;
 
-                var ped = API.GetPlayerPed(player);
+                var ped = Native.GetPlayerPed(player);
                 if (ped == 0) continue;
 
-                var gap = Vector3.Distance(me, API.GetEntityCoords(ped, false));
+                var gap = Vector3.Distance(me, Native.GetEntityCoords(ped, false));
                 if (gap > distance) continue;
 
                 nearest  = player;
@@ -94,7 +95,7 @@ namespace FivePRS.Client.App
                 return;
             }
 
-            ClientEvents.TriggerServer(EventNames.ServerShowLicense, API.GetPlayerServerId(nearest), NuiData.GetString(data, "type"));
+            ClientEvents.TriggerServer(EventNames.ServerShowLicense, Native.GetPlayerServerId(nearest), NuiData.GetString(data, "type"));
         }
 
         public static void ShowError(string message)
@@ -175,14 +176,14 @@ namespace FivePRS.Client.App
         private static DrivenVehicle? CurrentVehicle()
         {
             var ped = Game.PlayerPed;
-            var vehicle = API.GetVehiclePedIsIn(ped.Handle, false);
-            if (vehicle == 0 || API.GetPedInVehicleSeat(vehicle, -1) != ped.Handle) return null;
+            var vehicle = Native.GetVehiclePedIsIn(ped.Handle, false);
+            if (vehicle == 0 || Native.GetPedInVehicleSeat(vehicle, -1, false) != ped.Handle) return null;
 
-            var displayName = API.GetDisplayNameFromVehicleModel((uint)API.GetEntityModel(vehicle));
-            var label = API.GetLabelText(displayName);
+            var displayName = Native.GetDisplayNameFromVehicleModel((uint)Native.GetEntityModel(vehicle));
+            var label = Native.GetLabelText(displayName);
             var model = string.IsNullOrEmpty(label) || label == "NULL" ? displayName : label;
 
-            return new DrivenVehicle(API.GetVehicleNumberPlateText(vehicle).Trim(), model);
+            return new DrivenVehicle(Native.GetVehicleNumberPlateText(vehicle).Trim(), model);
         }
     }
 }

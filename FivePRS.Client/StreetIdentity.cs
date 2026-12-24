@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using System.Numerics;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using Newtonsoft.Json;
 
 namespace FivePRS.Client
@@ -39,16 +40,16 @@ namespace FivePRS.Client
             return seed;
         }
 
-        public static bool IsFemale(Ped ped) => !API.IsPedMale(ped.Handle);
+        public static bool IsFemale(Ped ped) => !Native.IsPedMale(ped.Handle);
 
         public static string VehicleName(Vehicle vehicle)
         {
-            var display = API.GetDisplayNameFromVehicleModel((uint)vehicle.Model.Hash);
-            var label   = API.GetLabelText(display);
+            var display = Native.GetDisplayNameFromVehicleModel((uint)vehicle.Model.Hash);
+            var label   = Native.GetLabelText(display);
             return string.IsNullOrEmpty(label) || label == "NULL" ? display : label;
         }
 
-        public static string PlateOf(Vehicle vehicle) => API.GetVehicleNumberPlateText(vehicle.Handle).Trim();
+        public static string PlateOf(Vehicle vehicle) => Native.GetVehicleNumberPlateText(vehicle.Handle).Trim();
 
         public static Vehicle? VehicleAhead(float range, float cone, bool includeMission)
         {
@@ -63,13 +64,13 @@ namespace FivePRS.Client
             foreach (var vehicle in World.GetAllVehicles())
             {
                 if (!vehicle.Exists() || (own is not null && vehicle.Handle == own.Handle)) continue;
-                if (!includeMission && API.IsEntityAMissionEntity(vehicle.Handle)) continue;
+                if (!includeMission && Native.IsEntityAMissionEntity(vehicle.Handle)) continue;
 
                 var offset   = vehicle.Position - origin;
                 var distance = offset.Length();
                 if (distance >= bestDistance || distance < 1f) continue;
 
-                offset.Normalize();
+                offset = Vector3.Normalize(offset);
                 if (Vector3.Dot(offset, facing) < cone) continue;
 
                 best = vehicle;
@@ -89,13 +90,13 @@ namespace FivePRS.Client
             foreach (var ped in World.GetAllPeds())
             {
                 if (ped.Handle == player.Handle || !ped.Exists() || ped.IsPlayer) continue;
-                if (!API.IsPedHuman(ped.Handle) || (!includeMission && API.IsEntityAMissionEntity(ped.Handle))) continue;
+                if (!Native.IsPedHuman(ped.Handle) || (!includeMission && Native.IsEntityAMissionEntity(ped.Handle))) continue;
 
                 var offset   = ped.Position - player.Position;
                 var distance = offset.Length();
                 if (distance >= bestDistance) continue;
 
-                offset.Normalize();
+                offset = Vector3.Normalize(offset);
                 if (Vector3.Dot(offset, player.ForwardVector) < cone) continue;
 
                 best = ped;
@@ -123,7 +124,7 @@ namespace FivePRS.Client
         {
             var stale = new List<int>();
             foreach (var handle in Seeds.Keys)
-                if (!API.DoesEntityExist(handle)) stale.Add(handle);
+                if (!Native.DoesEntityExist(handle)) stale.Add(handle);
 
             foreach (var handle in stale) Seeds.Remove(handle);
         }

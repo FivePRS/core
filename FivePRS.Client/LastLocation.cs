@@ -1,15 +1,17 @@
 using System;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client.App;
 using FivePRS.Client.Appearance;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 
 namespace FivePRS.Client
 {
-    public class LastLocation : BaseScript
+    public class LastLocation : IScript
     {
         private const int ReplyTimeoutMs = 15_000;
         private const int HandledTimeoutMs = 2_000;
@@ -27,15 +29,15 @@ namespace FivePRS.Client
 
         public LastLocation()
         {
-            EventHandlers[EventNames.ClientLastPosition] += new Action<bool, float, float, float, float, string>(OnLastPosition);
-            EventHandlers[EventNames.LocalSpawnHandled]  += new Action<bool>(handled => _handled?.TrySetResult(handled));
-            Tick += OnTick;
+            API.OnNetEvent(EventNames.ClientLastPosition, new Action<bool, float, float, float, float, string>(OnLastPosition));
+            API.OnEvent(EventNames.LocalSpawnHandled, new Action<bool>(handled => _handled?.TrySetResult(handled)));
+            Ticks.Add(OnTick);
         }
 
         private async Task OnTick()
         {
             var ped = Game.PlayerPed;
-            var now = API.GetGameTimer();
+            var now = Native.GetGameTimer();
 
             if (!_requested)
             {
@@ -46,7 +48,7 @@ namespace FivePRS.Client
                     ClientEvents.TriggerServer(EventNames.ServerLastPositionRequest);
                 }
 
-                await Delay(250);
+                await API.Delay(250);
                 return;
             }
 
@@ -57,7 +59,7 @@ namespace FivePRS.Client
                     _restored = true;
                     Welcome();
                 }
-                await Delay(500);
+                await API.Delay(500);
                 return;
             }
 
@@ -68,7 +70,7 @@ namespace FivePRS.Client
                 Report(ped);
             }
 
-            await Delay(1000);
+            await API.Delay(1000);
         }
 
         private void Report(Ped ped)
@@ -88,7 +90,7 @@ namespace FivePRS.Client
             {
                 _handled = new TaskCompletionSource<bool>();
                 ClientEvents.TriggerLocal(EventNames.LocalSpawnTarget, found, x, y, z, heading, model ?? string.Empty);
-                var replied = await Task.WhenAny(_handled.Task, Delay(HandledTimeoutMs));
+                var replied = await Task.WhenAny(_handled.Task, API.Delay(HandledTimeoutMs));
                 var handled = replied == _handled.Task && _handled.Task.Result;
 
                 if (!handled)
@@ -123,16 +125,16 @@ namespace FivePRS.Client
 
         private static async Task WaitForFirstSpawnAsync()
         {
-            var deadline = API.GetGameTimer() + ReplyTimeoutMs * 2;
-            while (Game.Player.State[SpawnedKey] is not true && API.GetGameTimer() < deadline)
-                await Delay(250);
+            var deadline = Native.GetGameTimer() + ReplyTimeoutMs * 2;
+            while (Game.Player.State[SpawnedKey] is not true && Native.GetGameTimer() < deadline)
+                await API.Delay(250);
         }
 
         private static async Task WaitForSpawnAsync()
         {
-            var deadline = API.GetGameTimer() + ReplyTimeoutMs * 2;
-            while ((!Game.PlayerPed.Exists() || !API.IsScreenFadedIn() || API.IsPlayerSwitchInProgress()) && API.GetGameTimer() < deadline)
-                await Delay(250);
+            var deadline = Native.GetGameTimer() + ReplyTimeoutMs * 2;
+            while ((!Game.PlayerPed.Exists() || !Native.IsScreenFadedIn() || Native.IsPlayerSwitchInProgress()) && Native.GetGameTimer() < deadline)
+                await API.Delay(250);
         }
     }
 }

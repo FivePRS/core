@@ -1,10 +1,11 @@
 using System;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Models;
 
 namespace FivePRS.Fire.Callouts
@@ -71,11 +72,11 @@ namespace FivePRS.Fire.Callouts
             }
 
             _vehicle.IsEngineRunning = false;
-            API.SetVehicleEngineHealth(_vehicle.Handle, 50f);
-            API.SetVehicleDoorsLocked(_vehicle.Handle, 2);
+            Native.SetVehicleEngineHealth(_vehicle.Handle, 50f);
+            Native.SetVehicleDoorsLocked(_vehicle.Handle, 2);
 
             _scene = new FireScene(_vehicle.Position, SceneRadius);
-            API.StartEntityFire(_vehicle.Handle);
+            Native.StartEntityFire(_vehicle.Handle);
             _scene.Ignite(_vehicle.Position + _vehicle.ForwardVector * 2f);
             _scene.Ignite(_vehicle.Position - _vehicle.ForwardVector * 2.5f);
 

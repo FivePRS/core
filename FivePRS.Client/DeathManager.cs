@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Stations;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -10,7 +11,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Client
 {
-    public class DeathManager : BaseScript
+    public class DeathManager : IScript
     {
         private const string DownedDict = "dead";
         private const string DownedClip = "dead_a";
@@ -23,23 +24,23 @@ namespace FivePRS.Client
         private static readonly int[] AllowedControls = { 1, 2, 245, 249, 199, 200 };
         private static readonly HashSet<int> Downed = new();
 
-        private readonly int _startedAt = API.GetGameTimer();
+        private readonly int _startedAt = Native.GetGameTimer();
         private bool _spawned;
         private bool _down;
         private int _downAt;
 
         public DeathManager()
         {
-            EventHandlers["playerSpawned"] += new Action(() => _spawned = true);
-            EventHandlers[EventNames.ClientPlayerDowned] += new Action<int, bool>(OnPlayerDowned);
-            EventHandlers[EventNames.ClientDownedPlayers] += new Action<string>(OnDownedPlayers);
-            EventHandlers[EventNames.ClientRevived] += new Action<string>(OnRevived);
-            EventHandlers["onClientResourceStop"] += new Action<string>(name =>
+            API.OnNetEvent("playerSpawned", new Action(() => _spawned = true));
+            API.OnNetEvent(EventNames.ClientPlayerDowned, new Action<int, bool>(OnPlayerDowned));
+            API.OnNetEvent(EventNames.ClientDownedPlayers, new Action<string>(OnDownedPlayers));
+            API.OnNetEvent(EventNames.ClientRevived, new Action<string>(OnRevived));
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName() && _down) GetUp();
-            });
+                if (name == Native.GetCurrentResourceName() && _down) GetUp();
+            }));
 
-            Tick += WatchTick;
+            Ticks.Add(WatchTick);
         }
 
         public static bool IsDowned(int serverId) => Downed.Contains(serverId);
@@ -50,10 +51,10 @@ namespace FivePRS.Client
 
         private async Task WatchTick()
         {
-            await Delay(250);
+            await API.Delay(250);
             if (!Settings.Enabled || _down) return;
 
-            var ready = _spawned || (API.GetGameTimer() - _startedAt > SpawnGraceMs && API.IsScreenFadedIn());
+            var ready = _spawned || (Native.GetGameTimer() - _startedAt > SpawnGraceMs && Native.IsScreenFadedIn());
             if (ready && Game.PlayerPed.IsDead)
                 await GoDownAsync();
         }
@@ -61,34 +62,34 @@ namespace FivePRS.Client
         private async Task GoDownAsync()
         {
             _down = true;
-            await Delay(SettleMs);
+            await API.Delay(SettleMs);
 
             var ped = Game.PlayerPed;
             var position = ped.Position;
-            API.NetworkResurrectLocalPlayer(position.X, position.Y, position.Z, ped.Heading, true, false);
-            await Delay(0);
+            Native.NetworkResurrectLocalPlayer(position.X, position.Y, position.Z, ped.Heading, 1, false, false, 0, 0);
+            await API.Delay(0);
 
             ped = Game.PlayerPed;
             ped.Health = DownedHealth;
             ped.IsInvincible = true;
             await PlayDownedAsync(ped);
 
-            _downAt = API.GetGameTimer();
+            _downAt = Native.GetGameTimer();
             ClientEvents.TriggerServer(EventNames.ServerPlayerDowned);
-            Tick += DownedTick;
+            Ticks.Add(DownedTick);
         }
 
         private async Task DownedTick()
         {
-            API.DisableAllControlActions(0);
+            Native.DisableAllControlActions(0);
             foreach (var control in AllowedControls)
-                API.EnableControlAction(0, control, true);
+                Native.EnableControlAction(0, control, true);
 
             var ped = Game.PlayerPed;
-            if (!API.IsEntityPlayingAnim(ped.Handle, DownedDict, DownedClip, 3))
+            if (!Native.IsEntityPlayingAnim(ped.Handle, DownedDict, DownedClip, 3))
                 await PlayDownedAsync(ped);
 
-            var remaining = Settings.RespawnSeconds - (API.GetGameTimer() - _downAt) / 1000;
+            var remaining = Settings.RespawnSeconds - (Native.GetGameTimer() - _downAt) / 1000;
             if (remaining > 0)
             {
                 ClientBrain.ShowHelp($"You're unconscious. EMS has been notified.~n~You can respawn in {remaining / 60}:{remaining % 60:00}", 0);
@@ -96,7 +97,7 @@ namespace FivePRS.Client
             }
 
             ClientBrain.ShowHelp("You're unconscious. EMS has been notified.~n~Press ~INPUT_CONTEXT~ to respawn at the hospital", 0);
-            if (API.IsDisabledControlJustPressed(0, RespawnControl))
+            if (Native.IsDisabledControlJustPressed(0, RespawnControl))
                 await RespawnAsync();
         }
 
@@ -121,7 +122,7 @@ namespace FivePRS.Client
 
         private void GetUp()
         {
-            Tick -= DownedTick;
+            Ticks.Remove(DownedTick);
             _down = false;
 
             var ped = Game.PlayerPed;
@@ -145,9 +146,9 @@ namespace FivePRS.Client
 
         private static async Task PlayDownedAsync(Ped ped)
         {
-            API.RequestAnimDict(DownedDict);
-            for (var i = 0; i < 100 && !API.HasAnimDictLoaded(DownedDict); i++)
-                await Delay(50);
+            Native.RequestAnimDict(DownedDict);
+            for (var i = 0; i < 100 && !Native.HasAnimDictLoaded(DownedDict); i++)
+                await API.Delay(50);
 
             await ped.Task.PlayAnimation(DownedDict, DownedClip, 8f, -8f, -1, AnimationFlags.Loop, 0f);
         }

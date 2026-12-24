@@ -4,6 +4,7 @@
 
 > [!CAUTION]
 > FivePRS is in public testing. Expect bugs, and back up your database before updating. Report problems in [Issues](https://github.com/FivePRS/core/issues) or on [Discord](https://discord.gg/zHyzHWKuM2).
+> You are on the Enhanced Branch - This is in early development and may not fully function the way as intended and docs may not be up to date. 
 
 The full documentation lives at **[fiveprs.org/docs](https://fiveprs.org/docs)**.
 
@@ -13,10 +14,10 @@ The full documentation lives at **[fiveprs.org/docs](https://fiveprs.org/docs)**
 3. Add the [server configuration](#server-configuration) below to `server.cfg`, ending with `ensure fiveprs`.
 4. Start the server. The console shows `[FivePRS] Database (SQLite) ready.` and `[FivePRS] ServerBrain online.`
 
-FivePRS runs on Windows and Linux servers for GTA V Legacy. It uses SQLite out of the box, so there is nothing else to set up; MySQL 8 and MariaDB 10.6+ are supported too.
+FivePRS runs on Windows and Linux servers for FiveM on GTA V Enhanced. It uses SQLite out of the box, so there is nothing else to set up; MySQL 8 and MariaDB 10.6+ are supported too.
 
 > [!IMPORTANT]
-> **GTA V Enhanced isn't supported yet.** FiveM for Enhanced runs C# resources on .NET 10 in a sandbox that FivePRS doesn't run in yet. Enhanced support is coming in a later release; until then, use a GTA V Legacy server.
+> **SQLite needs the C# sandbox off.** FiveM for Enhanced runs C# resources on .NET 10, and with `sv_enableCoreclrSandboxing 1` the sandbox blocks the native library SQLite uses. On a sandboxed server, use MySQL or MariaDB (`fiveprs_db_type "mysql"` with oxmysql). GTA V Legacy servers are no longer supported; use an earlier FivePRS release there.
 
 Optional official addons (a loading screen, Discord rich presence and a Notes app) are in the [addons repository](https://github.com/FivePRS/addons): download `fiveprs_addons.zip` from its releases.
 
@@ -87,7 +88,7 @@ Wallpapers are configured under `terminal` in `config/settings.json`: `wallpaper
 ### Making terminal apps
 Anyone can add apps to the terminal, either as a C# DLL dropped into `apps/` or from any resource through exports. Both kinds get a home screen icon, a badge and the Home button, and can either describe a screen that FivePRS draws in the terminal's style, or show their own HTML page.
 
-**C# app (`apps/*.net.dll`).** Reference `client/FivePRS.Core.dll` and `client/FivePRS.Client.net.dll`, build a net452 class library named `<Name>.net.dll`, and subclass `TerminalApp`:
+**C# app (`apps/*.net.dll`).** Reference `client/FivePRS.Core.dll`, `client/FivePRS.Client.net.dll` and the `CitizenFX.FiveM.Client` 0.0.5-alpha package, build a net10.0 class library named `<Name>.net.dll`, and subclass `TerminalApp`:
 
 ```csharp
 using System.Collections.Generic;
@@ -279,6 +280,8 @@ Duty changes, department changes, XP awards, rank-ups, admin actions and denied 
 
 **`Access to the path … is denied`.** The server's user account can't write to `resources/fiveprs`. On Linux, `chown -R <server user> resources/fiveprs`.
 
-**`MissingMethodException`, `SecurityException` or `P/Invoke is not allowed` on startup.** The server is running FiveM for GTA V Enhanced, which FivePRS doesn't support yet. Use a GTA V Legacy server.
+**`SQLite isn't available on this server` or `P/Invoke is not allowed` on startup.** The server's C# sandbox (`sv_enableCoreclrSandboxing`) blocks SQLite's native library. Set `fiveprs_db_type "mysql"` to use MySQL or MariaDB through oxmysql, or turn the sandbox off.
+
+**FivePRS doesn't start on a GTA V Legacy server.** This version is built for FiveM on GTA V Enhanced. Use an earlier FivePRS release on Legacy.
 
 **`Could not load native SQLite` or `DllNotFoundException: e_sqlite3`.** The resource's `server/` folder must contain `e_sqlite3.dll` (Windows) or `libe_sqlite3.so` (Linux). Re-extract `fiveprs.zip` rather than copying individual DLLs.

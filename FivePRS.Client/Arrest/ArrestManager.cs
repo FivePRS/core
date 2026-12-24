@@ -1,9 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
 
@@ -109,7 +110,7 @@ namespace FivePRS.Client.Arrest
 
             player.Task.TurnTo(suspect, TurnMs);
             suspect.Task.TurnTo(player, TurnMs);
-            await BaseScript.Delay(400);
+            await API.Delay(400);
             player.Task.ClearAll();
 
             await LoadAnimDictAsync(OfficerAnimDict);
@@ -122,13 +123,13 @@ namespace FivePRS.Client.Arrest
             suspect.Task.ClearAll();
             await ApplyCuffedAnimationAsync(suspect);
 
-            await BaseScript.Delay(1_200);
+            await API.Delay(1_200);
             player.Task.ClearAnimation(OfficerAnimDict, OfficerAnimClip);
 
             suspect.IsPositionFrozen = false;
             suspect.BlockPermanentEvents = true;
-            API.SetPedFleeAttributes(suspect.Handle, 0, false);
-            API.SetPedCombatAttributes(suspect.Handle, 17, false);
+            Native.SetPedFleeAttributes(suspect.Handle, 0, false);
+            Native.SetPedCombatAttributes(suspect.Handle, 17, false);
 
             CuffedPed = suspect;
             State     = ArrestState.Cuffed;
@@ -155,12 +156,12 @@ namespace FivePRS.Client.Arrest
 
             if (!suspect.Exists()) return;
 
-            API.ClearPedTasksImmediately(suspect.Handle);
+            Native.ClearPedTasksImmediately(suspect.Handle);
             suspect.BlockPermanentEvents = false;
-            API.SetPedFleeAttributes(suspect.Handle, 512, true);
+            Native.SetPedFleeAttributes(suspect.Handle, 512, true);
 
             var handle = suspect.Handle;
-            API.SetEntityAsNoLongerNeeded(ref handle);
+            Native.SetEntityAsNoLongerNeeded(ref handle);
 
             ClientBrain.ShowNotification("~o~Suspect released.");
             ClientEvents.TriggerLocal(EventNames.LocalSuspectUncuffed, suspect.Handle);
@@ -191,7 +192,7 @@ namespace FivePRS.Client.Arrest
                 return false;
             }
 
-            var seat = RearSeats.Where(s => API.IsVehicleSeatFree(vehicle.Handle, s)).Cast<int?>().FirstOrDefault();
+            var seat = RearSeats.Where(s => Native.IsVehicleSeatFree(vehicle.Handle, s, false)).Cast<int?>().FirstOrDefault();
             if (seat is null)
             {
                 ClientBrain.ShowNotification("~r~No free rear seat~w~ in this vehicle.");
@@ -201,8 +202,8 @@ namespace FivePRS.Client.Arrest
             var suspect = CuffedPed;
 
             suspect.Task.ClearAll();
-            API.TaskWarpPedIntoVehicle(suspect.Handle, vehicle.Handle, seat.Value);
-            await BaseScript.Delay(500);
+            Native.TaskWarpPedIntoVehicle(suspect.Handle, vehicle.Handle, seat.Value);
+            await API.Delay(500);
 
             await ApplyCuffedAnimationAsync(suspect);
 
@@ -237,14 +238,14 @@ namespace FivePRS.Client.Arrest
             }
 
             suspect.Task.ClearAll();
-            API.TaskLeaveVehicle(suspect.Handle, vehicle.Handle, 0);
+            Native.TaskLeaveVehicle(suspect.Handle, vehicle.Handle, 0);
             for (var i = 0; i < 30 && suspect.Exists() && suspect.IsInVehicle(); i++)
-                await BaseScript.Delay(100);
+                await API.Delay(100);
 
             if (suspect.Exists() && suspect.IsInVehicle())
-                API.TaskLeaveVehicle(suspect.Handle, vehicle.Handle, 16);
+                Native.TaskLeaveVehicle(suspect.Handle, vehicle.Handle, 16);
 
-            await BaseScript.Delay(300);
+            await API.Delay(300);
             if (!suspect.Exists()) return false;
 
             State = ArrestState.Cuffed;
@@ -279,8 +280,8 @@ namespace FivePRS.Client.Arrest
             State     = ArrestState.None;
             _registeredSuspects.Remove(handle);
 
-            API.NetworkFadeOutEntity(handle, false, true);
-            await BaseScript.Delay(1_000);
+            Native.NetworkFadeOutEntity(handle, false, true);
+            await API.Delay(1_000);
             if (suspect.Exists()) suspect.Delete();
 
             ClientBrain.ShowNotification($"~g~Suspect booked~w~ at {location}.");
@@ -316,7 +317,7 @@ namespace FivePRS.Client.Arrest
         {
             if (suspect is null || !suspect.Exists()) return;
 
-            API.TaskFollowToOffsetOfEntity(
+            Native.TaskFollowToOffsetOfEntity(
                 suspect.Handle,
                 Game.PlayerPed.Handle,
                 -0.5f, -0.6f, 0f,
@@ -349,10 +350,10 @@ namespace FivePRS.Client.Arrest
 
         private static async Task LoadAnimDictAsync(string dict)
         {
-            if (API.HasAnimDictLoaded(dict)) return;
-            API.RequestAnimDict(dict);
-            for (var i = 0; i < 100 && !API.HasAnimDictLoaded(dict); i++)
-                await BaseScript.Delay(50);
+            if (Native.HasAnimDictLoaded(dict)) return;
+            Native.RequestAnimDict(dict);
+            for (var i = 0; i < 100 && !Native.HasAnimDictLoaded(dict); i++)
+                await API.Delay(50);
         }
     }
 }

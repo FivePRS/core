@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Menu;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -12,7 +14,7 @@ using FivePRS.Core.Text;
 
 namespace FivePRS.Client.Stations
 {
-    public class StationMarkers : BaseScript
+    public class StationMarkers : IScript
     {
         private const float DrawDistance = 25f;
         private const float InteractDistance = 1.5f;
@@ -31,13 +33,13 @@ namespace FivePRS.Client.Stations
 
         public StationMarkers()
         {
-            EventHandlers[EventNames.LocalDutyChanged] += new Action<bool, int>((_, __) => RefreshBlips());
-            EventHandlers["onClientResourceStop"]      += new Action<string>(OnResourceStop);
+            API.OnEvent(EventNames.LocalDutyChanged, new Action<bool, int>((_, __) => RefreshBlips()));
+            API.OnEvent("onClientResourceStop", new Action<string>(OnResourceStop));
 
-            API.RegisterCommand(KeyCommands.Interact, new Action<int, List<object>, string>((_, __, ___) => Interact()), false);
-            API.RegisterKeyMapping(KeyCommands.Interact, "FivePRS: Interact", "keyboard", "E");
+            CommandRegistry.Register(KeyCommands.Interact, new Action<int, List<object>, string>((_, __, ___) => Interact()), false);
+            KeyMappings.Register(KeyCommands.Interact, "FivePRS: Interact", "E");
 
-            Tick += OnTick;
+            Ticks.Add(OnTick);
         }
 
         private async Task OnTick()
@@ -48,7 +50,7 @@ namespace FivePRS.Client.Stations
                 RefreshBlips();
             }
 
-            var now = API.GetGameTimer();
+            var now = Native.GetGameTimer();
             if (now >= _nextScan)
             {
                 Scan();
@@ -57,7 +59,7 @@ namespace FivePRS.Client.Stations
 
             if (_nearest is null)
             {
-                await Delay(ScanIntervalMs);
+                await API.Delay(ScanIntervalMs);
                 return;
             }
 
@@ -122,7 +124,7 @@ namespace FivePRS.Client.Stations
             var position = StationService.PositionOf(station, point);
             var color    = MarkerColor(station.Department);
 
-            API.DrawMarker(MarkerType, position.X, position.Y, position.Z - 0.98f,
+            Native.DrawMarker(MarkerType, position.X, position.Y, position.Z - 0.98f,
                 0f, 0f, 0f, 0f, 0f, 0f, 1.2f, 1.2f, 0.5f,
                 color[0], color[1], color[2], 140, false, false, 2, false, null, null, false);
         }
@@ -154,15 +156,15 @@ namespace FivePRS.Client.Stations
         {
             var position = StationService.PositionOf(station);
             var style    = station.Blip ?? StationsConfig.DefaultBlip(station.Department);
-            var blip     = API.AddBlipForCoord(position.X, position.Y, position.Z);
+            var blip     = Native.AddBlipForCoord(position.X, position.Y, position.Z);
 
-            API.SetBlipSprite(blip, style.Sprite);
-            API.SetBlipColour(blip, style.Color);
-            API.SetBlipScale(blip, 0.8f);
-            API.SetBlipAsShortRange(blip, true);
-            API.BeginTextCommandSetBlipName("STRING");
-            API.AddTextComponentSubstringPlayerName(station.Name);
-            API.EndTextCommandSetBlipName(blip);
+            Native.SetBlipSprite(blip, style.Sprite);
+            Native.SetBlipColour(blip, style.Color);
+            Native.SetBlipScale(blip, 0.8f);
+            Native.SetBlipAsShortRange(blip, true);
+            Native.BeginTextCommandSetBlipName("STRING");
+            Native.AddTextComponentSubstringPlayerName(station.Name);
+            Native.EndTextCommandSetBlipName(blip);
 
             return blip;
         }
@@ -172,8 +174,8 @@ namespace FivePRS.Client.Stations
             foreach (var handle in _blips)
             {
                 var blip = handle;
-                if (API.DoesBlipExist(blip))
-                    API.RemoveBlip(ref blip);
+                if (Native.DoesBlipExist(blip))
+                    Native.RemoveBlip(ref blip);
             }
 
             _blips.Clear();
@@ -181,7 +183,7 @@ namespace FivePRS.Client.Stations
 
         private void OnResourceStop(string resourceName)
         {
-            if (resourceName == API.GetCurrentResourceName())
+            if (resourceName == Native.GetCurrentResourceName())
                 ClearBlips();
         }
     }

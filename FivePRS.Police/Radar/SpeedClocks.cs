@@ -1,6 +1,6 @@
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Police;
@@ -13,7 +13,7 @@ namespace FivePRS.Police.Radar
         public static void Record(SpeedClockSource source, int speed, int? fast, int? distance, int vehicle)
         {
             string? plate = null, model = null;
-            if (vehicle != 0 && API.DoesEntityExist(vehicle) && API.IsEntityAVehicle(vehicle))
+            if (vehicle != 0 && Native.DoesEntityExist(vehicle) && Native.IsEntityAVehicle(vehicle))
             {
                 var target = new Vehicle(vehicle);
                 plate = StreetIdentity.PlateOf(target);

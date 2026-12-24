@@ -1,9 +1,10 @@
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
 using FivePRS.Client.Arrest;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Police;
 
@@ -21,7 +22,7 @@ namespace FivePRS.Police.TrafficStops
         private const int NormalDrivingStyle = 786603;
         private const int RecklessDrivingStyle = 786468;
         private const int BrakeAction = 27;
-        private const int RightIndicator = 0;
+        private const bool IndicateLeft = false;
         private const int LeaveDoorOpen = 256;
         private const float PullOverSpeed = 7f;
         private const float RoadsideOffset = 3.5f;
@@ -38,22 +39,22 @@ namespace FivePRS.Police.TrafficStops
             Driver  = driver;
             Vehicle = vehicle;
             Seed    = seed;
-            Female  = !API.IsPedMale(driver.Handle);
+            Female  = !Native.IsPedMale(driver.Handle);
             Person  = StreetProfiles.Person(seed, Female);
-            StartedAt = API.GetGameTimer();
+            StartedAt = Native.GetGameTimer();
 
             if (vehicle is not null)
             {
                 Plate = StreetIdentity.PlateOf(vehicle);
                 Model = StreetIdentity.VehicleName(vehicle);
-                API.SetEntityAsMissionEntity(vehicle.Handle, true, true);
+                Native.SetEntityAsMissionEntity(vehicle.Handle, true, true);
             }
             else
             {
                 Phase = StopPhase.Stopped;
             }
 
-            API.SetEntityAsMissionEntity(driver.Handle, true, true);
+            Native.SetEntityAsMissionEntity(driver.Handle, true, true);
             driver.BlockPermanentEvents = true;
             ArrestManager.RegisterSuspect(driver);
 
@@ -105,21 +106,21 @@ namespace FivePRS.Police.TrafficStops
 
             _pullOverStart   = Vehicle.Position;
             _pullOverHeading = Vehicle.ForwardVector;
-            API.SetVehicleIndicatorLights(Vehicle.Handle, RightIndicator, true);
+            Native.SetVehicleIndicatorLights(Vehicle.Handle, IndicateLeft, true);
 
             var ahead  = Vehicle.Position + Vehicle.ForwardVector * AheadDistance;
             var target = ahead + Vehicle.RightVector * RoadsideOffset;
             var roadside = Vector3.Zero;
-            if (API.GetRoadSidePointWithHeading(ahead.X, ahead.Y, ahead.Z, Vehicle.Heading, ref roadside) && IsAhead(roadside))
+            if (Native.GetRoadSidePointWithHeading(ahead.X, ahead.Y, ahead.Z, Vehicle.Heading, out roadside) && IsAhead(roadside))
                 target = roadside;
 
             if (!IsAhead(target))
             {
-                API.TaskVehicleTempAction(Driver.Handle, Vehicle.Handle, BrakeAction, int.MaxValue);
+                Native.TaskVehicleTempAction(Driver.Handle, Vehicle.Handle, BrakeAction, int.MaxValue);
                 return;
             }
 
-            API.TaskVehicleDriveToCoord(Driver.Handle, Vehicle.Handle, target.X, target.Y, target.Z,
+            Native.TaskVehicleDriveToCoord(Driver.Handle, Vehicle.Handle, target.X, target.Y, target.Z,
                 PullOverSpeed, 0, (uint)Vehicle.Model.Hash, NormalDrivingStyle, 2f, 0f);
         }
 
@@ -134,7 +135,7 @@ namespace FivePRS.Police.TrafficStops
             var distance = offset.Length();
             if (distance < MinTargetDistance || distance > MaxTargetDistance) return false;
 
-            offset.Normalize();
+            offset = Vector3.Normalize(offset);
             return Vector3.Dot(offset, Vehicle.ForwardVector) >= MinTargetAlignment;
         }
 
@@ -144,13 +145,13 @@ namespace FivePRS.Police.TrafficStops
 
             if (Vehicle is not null && DriverInVehicle)
             {
-                API.TaskVehicleTempAction(Driver.Handle, Vehicle.Handle, BrakeAction, int.MaxValue);
+                Native.TaskVehicleTempAction(Driver.Handle, Vehicle.Handle, BrakeAction, int.MaxValue);
                 return;
             }
 
             if (InCustody) return;
             Driver.Task.ClearAll();
-            API.TaskTurnPedToFaceEntity(Driver.Handle, Game.PlayerPed.Handle, 1_500);
+            Native.TaskTurnPedToFaceEntity(Driver.Handle, Game.PlayerPed.Handle, 1_500);
             Driver.Task.StandStill(-1);
         }
 
@@ -162,31 +163,31 @@ namespace FivePRS.Police.TrafficStops
 
             if (Vehicle is not null && DriverInVehicle)
             {
-                API.SetVehicleIndicatorLights(Vehicle.Handle, RightIndicator, false);
-                API.SetDriverAggressiveness(Driver.Handle, 1f);
-                API.SetDriverAbility(Driver.Handle, 1f);
-                API.TaskVehicleDriveWander(Driver.Handle, Vehicle.Handle, 35f, RecklessDrivingStyle);
+                Native.SetVehicleIndicatorLights(Vehicle.Handle, IndicateLeft, false);
+                Native.SetDriverAggressiveness(Driver.Handle, 1f);
+                Native.SetDriverAbility(Driver.Handle, 1f);
+                Native.TaskVehicleDriveWander(Driver.Handle, Vehicle.Handle, 35f, RecklessDrivingStyle);
                 return;
             }
 
-            API.SetPedFleeAttributes(Driver.Handle, 0, false);
-            API.TaskSmartFleePed(Driver.Handle, Game.PlayerPed.Handle, 300f, -1, false, false);
+            Native.SetPedFleeAttributes(Driver.Handle, 0, false);
+            Native.TaskSmartFleePed(Driver.Handle, Game.PlayerPed.Handle, 300f, -1, false, false);
         }
 
         public void StepOut()
         {
-            if (Vehicle is not null) API.TaskLeaveVehicle(Driver.Handle, Vehicle.Handle, LeaveDoorOpen);
+            if (Vehicle is not null) Native.TaskLeaveVehicle(Driver.Handle, Vehicle.Handle, LeaveDoorOpen);
         }
 
         public void GetBackIn()
         {
-            if (Vehicle is not null) API.TaskEnterVehicle(Driver.Handle, Vehicle.Handle, -1, -1, 1f, 1, 0);
+            if (Vehicle is not null) Native.TaskEnterVehicle(Driver.Handle, Vehicle.Handle, -1, -1, 1f, 1, null!);
         }
 
         public async Task EndAsync(bool release)
         {
             if (_blip.Exists()) _blip.Delete();
-            if (Vehicle is not null && Vehicle.Exists()) API.SetVehicleIndicatorLights(Vehicle.Handle, RightIndicator, false);
+            if (Vehicle is not null && Vehicle.Exists()) Native.SetVehicleIndicatorLights(Vehicle.Handle, IndicateLeft, false);
 
             if (Driver.Exists() && !InCustody)
             {
@@ -199,14 +200,14 @@ namespace FivePRS.Police.TrafficStops
                 if (Driver.Exists())
                 {
                     var driver = Driver.Handle;
-                    API.SetEntityAsNoLongerNeeded(ref driver);
+                    Native.SetEntityAsNoLongerNeeded(ref driver);
                 }
             }
 
             if (Vehicle is not null && Vehicle.Exists())
             {
                 var vehicle = Vehicle.Handle;
-                API.SetEntityAsNoLongerNeeded(ref vehicle);
+                Native.SetEntityAsNoLongerNeeded(ref vehicle);
             }
         }
 
@@ -215,7 +216,7 @@ namespace FivePRS.Police.TrafficStops
             if (Vehicle is null || !Vehicle.Exists())
             {
                 Driver.Task.ClearAll();
-                API.TaskWanderStandard(Driver.Handle, 10f, 10);
+                Native.TaskWanderStandard(Driver.Handle, 10f, 10);
                 return;
             }
 
@@ -223,11 +224,11 @@ namespace FivePRS.Police.TrafficStops
             {
                 GetBackIn();
                 for (var i = 0; i < 20 && Driver.Exists() && !DriverInVehicle; i++)
-                    await BaseScript.Delay(500);
+                    await API.Delay(500);
             }
 
             if (Driver.Exists() && DriverInVehicle)
-                API.TaskVehicleDriveWander(Driver.Handle, Vehicle.Handle, 15f, NormalDrivingStyle);
+                Native.TaskVehicleDriveWander(Driver.Handle, Vehicle.Handle, 15f, NormalDrivingStyle);
         }
     }
 }

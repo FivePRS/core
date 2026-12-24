@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using Newtonsoft.Json;
 
 namespace FivePRS.Police.Radar
@@ -36,7 +36,7 @@ namespace FivePRS.Police.Radar
             RadarOperator? loaded = null;
             try
             {
-                var json = API.GetResourceKvpString(Key);
+                var json = Native.GetResourceKvpString(Key);
                 if (!string.IsNullOrEmpty(json)) loaded = JsonConvert.DeserializeObject<RadarOperator>(json);
             }
             catch (JsonException)
@@ -53,7 +53,7 @@ namespace FivePRS.Police.Radar
 
         public bool Watching(string plate) => Watch.Contains(NormalizePlate(plate));
 
-        public void Save() => API.SetResourceKvp(Key, JsonConvert.SerializeObject(Clamped()));
+        public void Save() => Native.SetResourceKvp(Key, JsonConvert.SerializeObject(Clamped()));
 
         public RadarOperator Clamped()
         {

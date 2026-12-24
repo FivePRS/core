@@ -1,4 +1,4 @@
-using CitizenFX.Core;
+using System.Numerics;
 using FivePRS.Client;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Models;

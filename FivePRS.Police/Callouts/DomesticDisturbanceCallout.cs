@@ -1,10 +1,11 @@
 using System;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Models;
 
 namespace FivePRS.Police.Callouts
@@ -126,12 +127,12 @@ namespace FivePRS.Police.Callouts
             _aggressor.BlockPermanentEvents = true;
             _victim.BlockPermanentEvents    = true;
 
-            API.TaskTurnPedToFaceEntity(_aggressor.Handle, _victim.Handle, -1);
-            API.TaskTurnPedToFaceEntity(_victim.Handle, _aggressor.Handle, -1);
+            Native.TaskTurnPedToFaceEntity(_aggressor.Handle, _victim.Handle, -1);
+            Native.TaskTurnPedToFaceEntity(_victim.Handle, _aggressor.Handle, -1);
 
             if (_profile == AggressorProfile.Armed)
             {
-                API.GiveWeaponToPed(_aggressor.Handle, _threatWeapon, 1, false, true);
+                Native.GiveWeaponToPed(_aggressor.Handle, _threatWeapon, 1, false, true);
             }
 
             if (!await WaitUntilWitnessedAsync(_aggressor, ct))
@@ -142,8 +143,8 @@ namespace FivePRS.Police.Callouts
 
             if (_profile != AggressorProfile.Peaceful && _victim.Exists())
             {
-                API.TaskCombatPed(_aggressor.Handle, _victim.Handle, 0, 16);
-                API.TaskSmartFleePed(_victim.Handle, _aggressor.Handle, 40f, -1, false, false);
+                Native.TaskCombatPed(_aggressor.Handle, _victim.Handle, 0, 16);
+                Native.TaskSmartFleePed(_victim.Handle, _aggressor.Handle, 40f, -1, false, false);
             }
 
             bool arrived = await WaitForSceneAsync(ct);
@@ -212,8 +213,8 @@ namespace FivePRS.Police.Callouts
             if (ct.IsCancellationRequested) return;
 
             _aggressor.BlockPermanentEvents = true;
-            API.SetPedFleeAttributes(_aggressor.Handle, 0, false);
-            API.TaskCombatPed(_aggressor.Handle, Game.PlayerPed.Handle, 0, 16);
+            Native.SetPedFleeAttributes(_aggressor.Handle, 0, false);
+            Native.TaskCombatPed(_aggressor.Handle, Game.PlayerPed.Handle, 0, 16);
 
             ClientBrain.ShowNotification(
                 "~r~Aggressor resisting~w~ | Subdue the suspect.");
@@ -239,8 +240,8 @@ namespace FivePRS.Police.Callouts
             if (ct.IsCancellationRequested) return;
 
             _aggressor.BlockPermanentEvents = true;
-            API.SetPedFleeAttributes(_aggressor.Handle, 0, false);
-            API.TaskCombatPed(_aggressor.Handle, Game.PlayerPed.Handle, 0, 16);
+            Native.SetPedFleeAttributes(_aggressor.Handle, 0, false);
+            Native.TaskCombatPed(_aggressor.Handle, Game.PlayerPed.Handle, 0, 16);
 
             ClientBrain.ShowNotification(
                 "~r~WEAPON RAISED~w~ | Tase or shoot to disarm.");

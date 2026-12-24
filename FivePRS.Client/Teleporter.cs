@@ -1,6 +1,7 @@
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 
 namespace FivePRS.Client
 {
@@ -13,18 +14,18 @@ namespace FivePRS.Client
         {
             var ped = Game.PlayerPed.Handle;
 
-            API.DoScreenFadeOut(FadeMs);
-            await BaseScript.Delay(FadeMs);
+            Native.DoScreenFadeOut(FadeMs);
+            await API.Delay(FadeMs);
 
-            API.RequestCollisionAtCoord(position.X, position.Y, position.Z);
-            API.SetEntityCoords(ped, position.X, position.Y, position.Z, false, false, false, false);
-            API.SetEntityHeading(ped, heading);
+            Native.RequestCollisionAtCoord(position.X, position.Y, position.Z);
+            Native.SetEntityCoords(ped, position.X, position.Y, position.Z, false, false, false, false);
+            Native.SetEntityHeading(ped, heading);
 
-            var until = API.GetGameTimer() + CollisionTimeoutMs;
-            while (!API.HasCollisionLoadedAroundEntity(ped) && API.GetGameTimer() < until)
-                await BaseScript.Delay(0);
+            var until = Native.GetGameTimer() + CollisionTimeoutMs;
+            while (!Native.HasCollisionLoadedAroundEntity(ped) && Native.GetGameTimer() < until)
+                await API.Delay(0);
 
-            API.DoScreenFadeIn(FadeMs);
+            Native.DoScreenFadeIn(FadeMs);
         }
     }
 }

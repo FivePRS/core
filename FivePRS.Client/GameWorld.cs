@@ -1,12 +1,13 @@
 using System;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 
 namespace FivePRS.Client
 {
-    public class GameWorld : BaseScript
+    public class GameWorld : IScript
     {
         private const int DefaultMaxWantedLevel = 5;
         private const int DispatchServiceCount = 15;
@@ -14,12 +15,12 @@ namespace FivePRS.Client
 
         public GameWorld()
         {
-            EventHandlers["onClientResourceStop"] += new Action<string>(name =>
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName()) Restore();
-            });
+                if (name == Native.GetCurrentResourceName()) Restore();
+            }));
 
-            Tick += OnTickAsync;
+            Ticks.Add(OnTickAsync);
         }
 
         private static WorldSettings Settings => ConfigManager.Settings.World;
@@ -27,51 +28,51 @@ namespace FivePRS.Client
         private async Task OnTickAsync()
         {
             var settings = Settings;
-            var player   = API.PlayerId();
+            var player   = Native.PlayerId();
 
             if (settings.DisableWantedLevel)
             {
-                API.SetMaxWantedLevel(0);
-                if (API.GetPlayerWantedLevel(player) > 0)
+                Native.SetMaxWantedLevel(0);
+                if (Native.GetPlayerWantedLevel(player) > 0)
                 {
-                    API.ClearPlayerWantedLevel(player);
-                    API.SetPlayerWantedLevelNow(player, false);
+                    Native.ClearPlayerWantedLevel(player);
+                    Native.SetPlayerWantedLevelNow(player, false);
                 }
             }
 
             if (settings.DisableDispatchServices)
             {
                 for (var service = 1; service <= DispatchServiceCount; service++)
-                    API.EnableDispatchService(service, false);
+                    Native.EnableDispatchService(service, false);
             }
 
             if (settings.DisableRandomCops)
             {
-                API.SetCreateRandomCops(false);
-                API.SetCreateRandomCopsNotOnScenarios(false);
-                API.SetCreateRandomCopsOnScenarios(false);
+                Native.SetCreateRandomCops(false);
+                Native.SetCreateRandomCopsNotOnScenarios(false);
+                Native.SetCreateRandomCopsOnScenarios(false);
             }
 
-            await Delay(CheckIntervalMs);
+            await API.Delay(CheckIntervalMs);
         }
 
         private static void Restore()
         {
             var settings = Settings;
 
-            if (settings.DisableWantedLevel) API.SetMaxWantedLevel(DefaultMaxWantedLevel);
+            if (settings.DisableWantedLevel) Native.SetMaxWantedLevel(DefaultMaxWantedLevel);
 
             if (settings.DisableDispatchServices)
             {
                 for (var service = 1; service <= DispatchServiceCount; service++)
-                    API.EnableDispatchService(service, true);
+                    Native.EnableDispatchService(service, true);
             }
 
             if (settings.DisableRandomCops)
             {
-                API.SetCreateRandomCops(true);
-                API.SetCreateRandomCopsNotOnScenarios(true);
-                API.SetCreateRandomCopsOnScenarios(true);
+                Native.SetCreateRandomCops(true);
+                Native.SetCreateRandomCopsNotOnScenarios(true);
+                Native.SetCreateRandomCopsOnScenarios(true);
             }
         }
     }

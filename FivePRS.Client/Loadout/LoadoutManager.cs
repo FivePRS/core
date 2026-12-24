@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Appearance;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Logging;
 
 namespace FivePRS.Client.Loadout
@@ -48,23 +48,23 @@ namespace FivePRS.Client.Loadout
                 SaveAppearance(ped.Handle);
             Outfit = outfit;
 
-            var male     = API.IsPedMale(ped.Handle);
+            var male     = Native.IsPedMale(ped.Handle);
             var own      = male ? outfit.MalePedModel : outfit.FemalePedModel;
             var fallback = own is null && !IsFreemode(_savedModel);
             var pedModel = own ?? (fallback ? (male ? outfit.FallbackMalePedModel : outfit.FallbackFemalePedModel) : null);
-            var target   = pedModel is not null ? API.GetHashKey(pedModel) : _savedModel;
+            var target   = pedModel is not null ? Native.GetHashKey(pedModel) : _savedModel;
 
-            if (target != 0 && API.GetEntityModel(ped.Handle) != target && await ChangeModelAsync(new Model(target)))
+            if (target != 0 && Native.GetEntityModel(ped.Handle) != target && await ChangeModelAsync(new Model(target)))
             {
                 ped = Game.PlayerPed;
-                API.SetPedDefaultComponentVariation(ped.Handle);
+                Native.SetPedDefaultComponentVariation(ped.Handle);
                 if (pedModel is null) RestoreSavedClothing(ped.Handle);
                 ReissueWeapons(ped.Handle);
             }
 
             if (fallback) return;
 
-            var female = !API.IsPedMale(ped.Handle);
+            var female = !Native.IsPedMale(ped.Handle);
             ApplyComponents(ped.Handle, female && outfit.FemaleComponents is not null ? outfit.FemaleComponents : outfit.Components);
             ApplyProps(ped.Handle, female && outfit.FemaleProps is not null ? outfit.FemaleProps : outfit.Props);
         }
@@ -76,14 +76,14 @@ namespace FivePRS.Client.Loadout
 
             if (AppearanceManager.Current is not null)
             {
-                var before = API.GetEntityModel(ped.Handle);
+                var before = Native.GetEntityModel(ped.Handle);
                 ClearSavedAppearance();
                 await AppearanceManager.ApplyCurrentAsync();
-                if (API.GetEntityModel(Game.PlayerPed.Handle) != before) ReissueWeapons(Game.PlayerPed.Handle);
+                if (Native.GetEntityModel(Game.PlayerPed.Handle) != before) ReissueWeapons(Game.PlayerPed.Handle);
                 return;
             }
 
-            if (_savedModel != 0 && API.GetEntityModel(ped.Handle) != _savedModel &&
+            if (_savedModel != 0 && Native.GetEntityModel(ped.Handle) != _savedModel &&
                 await ChangeModelAsync(new Model(_savedModel)))
             {
                 ped = Game.PlayerPed;
@@ -101,7 +101,7 @@ namespace FivePRS.Client.Loadout
             if (replace)
             {
                 RemoveWeapons();
-                await BaseScript.Delay(100);
+                await API.Delay(100);
             }
 
             uint current = 0;
@@ -112,43 +112,43 @@ namespace FivePRS.Client.Loadout
             }
 
             if (current != 0)
-                API.SetCurrentPedWeapon(ped, current, true);
+                Native.SetCurrentPedWeapon(ped, current, true);
         }
 
         public static void GiveWeapon(WeaponEntry entry) => GiveWeapon(Game.PlayerPed.Handle, entry);
 
-        public static bool HasWeapon(uint hash) => API.HasPedGotWeapon(Game.PlayerPed.Handle, hash, false);
+        public static bool HasWeapon(uint hash) => Native.HasPedGotWeapon(Game.PlayerPed.Handle, hash, 0);
 
         public static int RefillAmmo()
         {
             var ped     = Game.PlayerPed.Handle;
             var refills = 0;
 
-            foreach (var entry in Issued.Where(e => API.HasPedGotWeapon(ped, e.Hash, false)))
+            foreach (var entry in Issued.Where(e => Native.HasPedGotWeapon(ped, e.Hash, 0)))
             {
-                if (API.GetAmmoInPedWeapon(ped, entry.Hash) >= entry.Ammo) continue;
+                if (Native.GetAmmoInPedWeapon(ped, entry.Hash) >= entry.Ammo) continue;
 
-                API.SetPedAmmo(ped, entry.Hash, entry.Ammo);
+                Native.SetPedAmmo(ped, entry.Hash, entry.Ammo, false);
                 refills++;
             }
 
             return refills;
         }
 
-        public static void GiveArmour() => API.SetPedArmour(Game.PlayerPed.Handle, FullArmour);
+        public static void GiveArmour() => Native.SetPedArmour(Game.PlayerPed.Handle, FullArmour);
 
         public static void RemoveWeapons()
         {
-            API.RemoveAllPedWeapons(Game.PlayerPed.Handle, true);
+            Native.RemoveAllPedWeapons(Game.PlayerPed.Handle, true);
             Issued.Clear();
         }
 
         private static void GiveWeapon(int ped, WeaponEntry entry)
         {
-            if (API.HasPedGotWeapon(ped, entry.Hash, false))
-                API.SetPedAmmo(ped, entry.Hash, System.Math.Max(entry.Ammo, API.GetAmmoInPedWeapon(ped, entry.Hash)));
+            if (Native.HasPedGotWeapon(ped, entry.Hash, 0))
+                Native.SetPedAmmo(ped, entry.Hash, System.Math.Max(entry.Ammo, Native.GetAmmoInPedWeapon(ped, entry.Hash)), false);
             else
-                API.GiveWeaponToPed(ped, entry.Hash, entry.Ammo, false, false);
+                Native.GiveWeaponToPed(ped, entry.Hash, entry.Ammo, false, false);
 
             Issued.RemoveAll(e => e.Hash == entry.Hash);
             Issued.Add(entry);
@@ -157,7 +157,7 @@ namespace FivePRS.Client.Loadout
         private static void ReissueWeapons(int ped)
         {
             foreach (var entry in Issued)
-                API.GiveWeaponToPed(ped, entry.Hash, entry.Ammo, false, false);
+                Native.GiveWeaponToPed(ped, entry.Hash, entry.Ammo, false, false);
         }
 
         public static async Task StripAsync()
@@ -173,7 +173,7 @@ namespace FivePRS.Client.Loadout
         }
 
         private static bool IsFreemode(int model) =>
-            model == API.GetHashKey("mp_m_freemode_01") || model == API.GetHashKey("mp_f_freemode_01");
+            model == Native.GetHashKey("mp_m_freemode_01") || model == Native.GetHashKey("mp_f_freemode_01");
 
         private static void RestoreSavedClothing(int ped)
         {
@@ -207,7 +207,7 @@ namespace FivePRS.Client.Loadout
 
         private static void SaveAppearance(int ped)
         {
-            _savedModel = API.GetEntityModel(ped);
+            _savedModel = (int)Native.GetEntityModel(ped);
 
             _savedComponents = new List<ComponentEntry>();
             for (var slot = 0; slot < ComponentSlots; slot++)
@@ -215,8 +215,8 @@ namespace FivePRS.Client.Loadout
                 _savedComponents.Add(new ComponentEntry
                 {
                     ComponentId = slot,
-                    DrawableId  = API.GetPedDrawableVariation(ped, slot),
-                    TextureId   = API.GetPedTextureVariation(ped, slot),
+                    DrawableId  = Native.GetPedDrawableVariation(ped, slot),
+                    TextureId   = Native.GetPedTextureVariation(ped, slot),
                 });
             }
 
@@ -226,8 +226,8 @@ namespace FivePRS.Client.Loadout
                 _savedProps.Add(new PropEntry
                 {
                     PropId     = slot,
-                    DrawableId = API.GetPedPropIndex(ped, slot),
-                    TextureId  = API.GetPedPropTextureIndex(ped, slot),
+                    DrawableId = Native.GetPedPropIndex(ped, slot, false),
+                    TextureId  = Native.GetPedPropTextureIndex(ped, slot),
                 });
             }
         }
@@ -236,8 +236,8 @@ namespace FivePRS.Client.Loadout
         {
             foreach (var comp in components)
             {
-                if (API.IsPedComponentVariationValid(ped, comp.ComponentId, comp.DrawableId, comp.TextureId))
-                    API.SetPedComponentVariation(ped, comp.ComponentId, comp.DrawableId, comp.TextureId, 0);
+                if (Native.IsPedComponentVariationValid(ped, comp.ComponentId, comp.DrawableId, comp.TextureId))
+                    Native.SetPedComponentVariation(ped, comp.ComponentId, comp.DrawableId, comp.TextureId, 0);
             }
         }
 
@@ -246,9 +246,9 @@ namespace FivePRS.Client.Loadout
             foreach (var prop in props)
             {
                 if (prop.DrawableId < 0)
-                    API.ClearPedProp(ped, prop.PropId);
+                    Native.ClearPedProp(ped, prop.PropId, false);
                 else
-                    API.SetPedPropIndex(ped, prop.PropId, prop.DrawableId, prop.TextureId, true);
+                    Native.SetPedPropIndex(ped, prop.PropId, prop.DrawableId, prop.TextureId, true, false);
             }
         }
     }

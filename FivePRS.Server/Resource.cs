@@ -1,4 +1,4 @@
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
 
 namespace FivePRS.Server
 {
@@ -10,8 +10,8 @@ namespace FivePRS.Server
 
         public static void Capture()
         {
-            Name = API.GetCurrentResourceName();
-            Path = API.GetResourcePath(Name);
+            Name = Native.GetCurrentResourceName();
+            Path = Native.GetResourcePath(Name);
         }
     }
 }

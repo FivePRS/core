@@ -1,6 +1,7 @@
 using System.Collections.Generic;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using System.Numerics;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 
 namespace FivePRS.Fire
 {
@@ -24,13 +25,13 @@ namespace FivePRS.Fire
         public bool Ignited => _fires.Count > 0;
 
         public void Ignite(Vector3 position, bool gas = false) =>
-            _fires.Add(API.StartScriptFire(position.X, position.Y, position.Z, MaxSpread, gas));
+            _fires.Add(Native.StartScriptFire(position.X, position.Y, position.Z, MaxSpread, gas));
 
-        public int ActiveFires => API.GetNumberOfFiresInRange(Center.X, Center.Y, Center.Z, Radius);
+        public int ActiveFires => Native.GetNumberOfFiresInRange(Center.X, Center.Y, Center.Z, Radius);
 
         public bool IsOut(Entity? burning = null)
         {
-            var quiet = ActiveFires == 0 && (burning is null || !burning.Exists() || !API.IsEntityOnFire(burning.Handle));
+            var quiet = ActiveFires == 0 && (burning is null || !burning.Exists() || !Native.IsEntityOnFire(burning.Handle));
             _quietChecks = quiet ? _quietChecks + 1 : 0;
             return _quietChecks >= 3;
         }
@@ -38,19 +39,17 @@ namespace FivePRS.Fire
         public void Extinguish()
         {
             foreach (var fire in _fires)
-                API.RemoveScriptFire(fire);
+                Native.RemoveScriptFire(fire);
             _fires.Clear();
-            API.StopFireInRange(Center.X, Center.Y, Center.Z, Radius);
+            Native.StopFireInRange(Center.X, Center.Y, Center.Z, Radius);
         }
 
         public static bool TryGround(float x, float y, float nearZ, out Vector3 ground)
         {
-            var z = 0f;
-            var found = API.GetGroundZFor_3dCoord(x, y, nearZ + 50f, ref z, false);
+            var found = Native.GetGroundZFor_3dCoord(x, y, nearZ + 50f, out var z, false, false);
             ground = new Vector3(x, y, z);
 
-            var water = 0f;
-            return found && !API.GetWaterHeight(x, y, z, ref water);
+            return found && !Native.GetWaterHeight(x, y, z, out _);
         }
     }
 }

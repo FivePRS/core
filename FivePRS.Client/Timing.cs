@@ -1,8 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 
 namespace FivePRS.Client
 {
@@ -13,12 +12,12 @@ namespace FivePRS.Client
         public static async Task WaitAsync(int ms, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            var end = API.GetGameTimer() + ms;
+            var end = Native.GetGameTimer() + ms;
             while (true)
             {
-                var remaining = end - API.GetGameTimer();
+                var remaining = end - Native.GetGameTimer();
                 if (remaining <= 0) return;
-                await BaseScript.Delay(Math.Min(SliceMs, remaining));
+                await API.Delay(Math.Min(SliceMs, remaining));
                 ct.ThrowIfCancellationRequested();
             }
         }

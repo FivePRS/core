@@ -6,9 +6,10 @@ using Microsoft.Data.Sqlite;
 
 namespace FivePRS.Server.Database
 {
-    public sealed class SQLiteProvider : IDatabaseProvider
+    public sealed class SQLiteProvider : IDatabaseProvider, IFileBackup
     {
         private readonly string _connectionString;
+        private readonly string _path;
 
         public SqlDialect Dialect => SqlDialect.Sqlite;
 
@@ -18,8 +19,11 @@ namespace FivePRS.Server.Database
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            _connectionString = $"Data Source={Path.GetFullPath(dbPath)};";
+            _path = Path.GetFullPath(dbPath);
+            _connectionString = $"Data Source={_path};";
         }
+
+        public bool HasData => File.Exists(_path) && new FileInfo(_path).Length > 0;
 
         public Task InitializeAsync() =>
             ExecuteAsync("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");

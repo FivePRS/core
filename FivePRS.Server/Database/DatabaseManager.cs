@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Threading.Tasks;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
@@ -59,14 +60,10 @@ namespace FivePRS.Server.Database
                         "Set fiveprs_db_type \"mysql\" to use MySQL or MariaDB, or clear fiveprs_db_connection to use SQLite.");
 
                 var resourcePath = Resource.Path;
-                var nativePath = SqliteNativeLoader.Load(Path.Combine(resourcePath, "server"));
-                Log.Debug($"Native SQLite loaded from {nativePath}.");
-
                 var dbPath = connectionString ?? Path.Combine(resourcePath, "data", "fiveprs.db");
-                var sqlite = new SQLiteProvider(dbPath);
-                _provider = sqlite;
+                _provider = OpenSqlite(Path.Combine(resourcePath, "server"), dbPath);
 
-                if (File.Exists(dbPath) && new FileInfo(dbPath).Length > 0)
+                if (_provider is IFileBackup sqlite && sqlite.HasData)
                     backup = version => BackupAsync(sqlite, dbPath, version);
             }
 
@@ -102,7 +99,26 @@ namespace FivePRS.Server.Database
             Log.Debug($"Database ({dbType}) ready.");
         }
 
-        private static async Task BackupAsync(SQLiteProvider sqlite, string dbPath, int version)
+        private const string SqliteAssembly = "FivePRS.Server.Sqlite";
+        private const string SqliteBackendType = "FivePRS.Server.Database.SqliteBackend";
+
+        private static IDatabaseProvider OpenSqlite(string serverDirectory, string dbPath)
+        {
+            try
+            {
+                var backend = (IDatabaseBackend)Activator.CreateInstance(Assembly.Load(SqliteAssembly).GetType(SqliteBackendType, true)!)!;
+                return backend.Open(serverDirectory, dbPath);
+            }
+            catch (Exception ex) when (ex is not DatabaseSetupException)
+            {
+                throw new DatabaseSetupException(
+                    "SQLite isn't available on this server: " + ex.Message + " " +
+                    "FiveM's C# sandbox (sv_enableCoreclrSandboxing) blocks the native code SQLite needs. " +
+                    "Set fiveprs_db_type \"mysql\" to use MySQL or MariaDB through oxmysql, or make sure server/" + SqliteAssembly + ".dll is present.");
+            }
+        }
+
+        private static async Task BackupAsync(IFileBackup sqlite, string dbPath, int version)
         {
             var directory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? ".", "backups");
             var path = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(dbPath)}-schema{version}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.db");

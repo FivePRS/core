@@ -5,24 +5,27 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.FuncRef;
+using CitizenFX.FiveM.Shared.Script;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
 using FivePRS.Server.Civilian;
 using FivePRS.Server.Database;
+using FivePRS.Server.Dispatch;
 using FivePRS.Server.Framework;
 using FivePRS.Server.Http;
 using FivePRS.Server.Logging;
-using FivePRS.Server.Dispatch;
 using FivePRS.Server.Permissions;
 using Newtonsoft.Json;
 
 namespace FivePRS.Server
 {
-    public partial class ServerBrain : BaseScript
+    public partial class ServerBrain : IScript
     {
         private static readonly Logger Log = Logger.For("Server");
 
@@ -39,15 +42,16 @@ namespace FivePRS.Server
 
         public ServerBrain()
         {
+            SafeSynchronizationContext.Install();
             Resource.Capture();
             ServerLogging.Start(Resource.Path);
             foreach (var name in RetiredFiles.Remove(Path.Combine(Resource.Path, "server"), warning => Log.Warn(warning)))
                 Log.Info($"Removed server/{name}, left over from an older version.");
-            API.SetConvarServerInfo("fiveprs_version", InstalledVersion().ToString());
+            Native.SetConvarServerInfo("fiveprs_version", InstalledVersion().ToString());
             MainThread.Enable();
             var resource = Resource.Name;
             ConfigLayout.Update(Resource.Path);
-            ConfigManager.LoadAll(path => API.LoadResourceFile(resource, path));
+            ConfigManager.LoadAll(path => Native.LoadResourceFile(resource, path));
 
             _dispatch    = new DispatchService(
                 () => DateTime.UtcNow,
@@ -55,27 +59,27 @@ namespace FivePRS.Server
                 () => ConfigManager.Territories,
                 new Random());
             _permissions = new PermissionService(
-                (playerId, ace) => API.IsPlayerAceAllowed(playerId, ace),
-                () => API.GetConvar("fiveprs_restrict_departments", "false").Equals("true", StringComparison.OrdinalIgnoreCase),
+                (playerId, ace) => Native.IsPlayerAceAllowed(playerId, ace),
+                () => Native.GetConvar("fiveprs_restrict_departments", "false").Equals("true", StringComparison.OrdinalIgnoreCase),
                 IsOnRoster);
 
-            EventHandlers["playerConnecting"] += new Action<Player, string, dynamic, dynamic>(OnPlayerConnecting);
-            EventHandlers["playerDropped"]    += new Action<Player, string>(OnPlayerDropped);
+            API.OnEvent("playerConnecting", new Action<Player, string, FunctionReference?, IDictionary<string, FunctionReference>?>(OnPlayerConnecting));
+            API.OnEvent("playerDropped", new Action<Player, string>(OnPlayerDropped));
 
-            EventHandlers[EventNames.ServerPlayerConnected]  += new Action<Player>(OnPlayerReady);
-            EventHandlers[EventNames.ServerToggleDuty]       += new Action<Player>(OnToggleDuty);
-            EventHandlers[EventNames.ServerEnterService]     += new Action<Player, int, string, string>(OnEnterService);
-            EventHandlers[EventNames.ServerRegisterCallouts] += new Action<Player, string>(OnRegisterCallouts);
-            EventHandlers[EventNames.ServerCalloutResponse]  += new Action<Player, string, int, float, float, float>(OnCalloutResponse);
-            EventHandlers[EventNames.ServerCalloutEnded]     += new Action<Player, string, int>(OnCalloutEnded);
-            EventHandlers[EventNames.ServerSetUnitStatus]    += new Action<Player, int>(OnSetUnitStatus);
-            EventHandlers[EventNames.ServerAttachToCall]     += new Action<Player, string>(OnAttachToCall);
-            EventHandlers[EventNames.ServerSetAiCallouts]    += new Action<Player, bool>(OnSetAiCallouts);
-            EventHandlers[EventNames.LocalHttpResponse]      += new Action<string, int, string, string>(HttpBridge.OnResponse);
-            EventHandlers[EventNames.LocalDbResponse]        += new Action<string, string, string>(OxMySqlBridge.OnResponse);
+            API.OnNetEvent(EventNames.ServerPlayerConnected, new Action<Player>(OnPlayerReady));
+            API.OnNetEvent(EventNames.ServerToggleDuty, new Action<Player>(OnToggleDuty));
+            API.OnNetEvent(EventNames.ServerEnterService, new Action<Player, int, string, string>(OnEnterService));
+            API.OnNetEvent(EventNames.ServerRegisterCallouts, new Action<Player, string>(OnRegisterCallouts));
+            API.OnNetEvent(EventNames.ServerCalloutResponse, new Action<Player, string, int, float, float, float>(OnCalloutResponse));
+            API.OnNetEvent(EventNames.ServerCalloutEnded, new Action<Player, string, int>(OnCalloutEnded));
+            API.OnNetEvent(EventNames.ServerSetUnitStatus, new Action<Player, int>(OnSetUnitStatus));
+            API.OnNetEvent(EventNames.ServerAttachToCall, new Action<Player, string>(OnAttachToCall));
+            API.OnNetEvent(EventNames.ServerSetAiCallouts, new Action<Player, bool>(OnSetAiCallouts));
+            API.OnEvent(EventNames.LocalHttpResponse, new Action<string, int, string, string>(HttpBridge.OnResponse));
+            API.OnEvent(EventNames.LocalDbResponse, new Action<string, string, string>(OxMySqlBridge.OnResponse));
 
-            Tick += DrainMainThreadAsync;
-            Tick += DispatchTickAsync;
+            API.EveryTick(DrainMainThreadAsync);
+            API.EveryTick(DispatchTickAsync);
             RegisterAdminCommands();
             RegisterCivilianEvents();
             RegisterLookupEvents();
@@ -105,10 +109,10 @@ namespace FivePRS.Server
 
         private async Task InitDbAsync()
         {
-            var connString = API.GetConvar("fiveprs_db_connection", "");
+            var connString = Native.GetConvar("fiveprs_db_connection", "");
             try
             {
-                var dbTypeRaw  = API.GetConvar("fiveprs_db_type", "sqlite").ToLowerInvariant();
+                var dbTypeRaw  = Native.GetConvar("fiveprs_db_type", "sqlite").ToLowerInvariant();
 
                 var dbType = dbTypeRaw == "mysql" ? DatabaseType.MySQL : DatabaseType.SQLite;
                 _databaseType = dbType;
@@ -146,43 +150,44 @@ namespace FivePRS.Server
         private async void OnPlayerConnecting(
             [FromSource] Player player,
             string playerName,
-            dynamic setKickReason,
-            dynamic deferrals)
+            FunctionReference? setKickReason,
+            IDictionary<string, FunctionReference>? deferralFunctions)
         {
-            deferrals.defer();
-            await Delay(0);
+            var deferrals = new Deferrals(deferralFunctions);
+            deferrals.Defer();
+            await API.Delay(0);
 
             if (!_db.IsReady)
             {
-                deferrals.done("FivePRS database is not ready. Please try again in a moment.");
+                deferrals.Done("FivePRS database is not ready. Please try again in a moment.");
                 return;
             }
 
             var license = GetLicense(player);
             if (license is null)
             {
-                deferrals.done("A valid FiveM license identifier is required.");
+                deferrals.Done("A valid FiveM license identifier is required.");
                 return;
             }
 
-            deferrals.update($"Loading your FivePRS profile, {playerName}...");
+            deferrals.Update($"Loading your FivePRS profile, {playerName}...");
 
             try
             {
                 var data = await LoadProfileAsync(license, playerName);
                 HandOverProfile(deferrals, data);
-                deferrals.done();
+                deferrals.Done();
             }
             catch (Exception ex)
             {
                 Log.Error($"Could not load {playerName}", ex);
-                deferrals.done("Error loading your profile. Please try again.");
+                deferrals.Done("Error loading your profile. Please try again.");
             }
         }
 
         private void OnPlayerDropped([FromSource] Player player, string reason)
         {
-            _rateLimiter.Forget(player.Handle);
+            _rateLimiter.Forget(player.StrHandle);
             ClearDowned(ServerId(player));
             _dispatch.SetOffDuty(ServerId(player));
             ForgetFrameworkCharacter(player);
@@ -221,7 +226,7 @@ namespace FivePRS.Server
                 await SendAppearanceAsync(player, license);
                 await SendPreferencesAsync(player, license);
 
-                if (_permissions.IsAdmin(player.Handle)) NotifyUpdate(player);
+                if (_permissions.IsAdmin(player.StrHandle)) NotifyUpdate(player);
             }
             catch (Exception ex)
             {
@@ -300,7 +305,7 @@ namespace FivePRS.Server
             TriggerClientEvent(player, EventNames.ClientEntryOptions, JsonConvert.SerializeObject(allowed));
         }
 
-        private static void HandOverProfile(dynamic deferrals, PlayerData data)
+        private static void HandOverProfile(Deferrals deferrals, PlayerData data)
         {
             try
             {
@@ -308,7 +313,7 @@ namespace FivePRS.Server
                     ? string.Empty
                     : ConfigManager.Territories.FindAgency(data.Agency)?.Name ?? ConfigManager.DisplayName(data.Department);
 
-                deferrals.handover(new Dictionary<string, object>
+                deferrals.Handover(new Dictionary<string, object>
                 {
                     ["fiveprs"] = new Dictionary<string, object>
                     {
@@ -432,23 +437,23 @@ namespace FivePRS.Server
 
         private async Task DispatchTickAsync()
         {
-            await Delay(1_000);
+            await API.Delay(1_000);
 
             foreach (var unitId in _dispatch.UnitIds)
             {
-                var ped = API.GetPlayerPed(unitId.ToString());
+                var ped = Native.GetPlayerPed(unitId.ToString());
                 if (ped == 0) continue;
 
-                var pos = API.GetEntityCoords(ped);
+                var pos = Native.GetEntityCoords(ped);
                 _dispatch.UpdatePosition(unitId, pos.X, pos.Y, pos.Z);
             }
 
             foreach (var offer in _dispatch.Tick())
                 TriggerClientEvent(Players[offer.UnitId], EventNames.ClientCalloutOffered, JsonConvert.SerializeObject(offer.Callout));
 
-            if (!_dispatch.IsDirty && API.GetGameTimer() - _lastSnapshotAt < SnapshotIntervalMs) return;
+            if (!_dispatch.IsDirty && Native.GetGameTimer() - _lastSnapshotAt < SnapshotIntervalMs) return;
 
-            _lastSnapshotAt = API.GetGameTimer();
+            _lastSnapshotAt = Native.GetGameTimer();
             _dispatch.ClearDirty();
             var snapshot = JsonConvert.SerializeObject(_dispatch.CreateSnapshot());
             foreach (var unitId in _dispatch.UnitIds)
@@ -600,7 +605,7 @@ namespace FivePRS.Server
             return license.Length > 0 && _cache.TryGetValue(license, out data!);
         }
 
-        private static int ServerId(Player player) => int.Parse(player.Handle);
+        private static int ServerId(Player player) => player.Handle;
 
         private void Notify(Player player, string message) =>
             TriggerClientEvent(player, EventNames.ClientNotify, message);
@@ -616,15 +621,15 @@ namespace FivePRS.Server
 
         private static string? GetLicense(Player player)
         {
-            var license = player.Identifiers["license"];
+            var license = GetIdentifier(player, "license");
             return string.IsNullOrEmpty(license) ? null : license;
         }
 
         private static int ReadMaxXp() =>
-            int.TryParse(API.GetConvar("fiveprs_max_xp", "500"), out var maxXp) && maxXp > 0 ? maxXp : 500;
+            int.TryParse(Native.GetConvar("fiveprs_max_xp", "500"), out var maxXp) && maxXp > 0 ? maxXp : 500;
 
         private static float ReadXpMultiplier() =>
-            float.TryParse(API.GetConvar("fiveprs_xp_multiplier", "1.0"), NumberStyles.Float,
+            float.TryParse(Native.GetConvar("fiveprs_xp_multiplier", "1.0"), NumberStyles.Float,
                 CultureInfo.InvariantCulture, out var multiplier) && multiplier > 0 ? multiplier : 1.0f;
     }
 }

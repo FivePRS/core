@@ -1,6 +1,7 @@
 using System;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -16,10 +17,10 @@ namespace FivePRS.Server
 
         private void RegisterEmergencyEvents()
         {
-            EventHandlers[EventNames.ServerEmergencyCall]   += new Action<Player, int, string, bool>(OnEmergencyCall);
-            EventHandlers[EventNames.ServerEmergencyCancel] += new Action<Player, string>(OnEmergencyCancel);
-            EventHandlers[EventNames.ServerEmergencyStatus] += new Action<Player>(OnEmergencyStatusRequest);
-            EventHandlers[EventNames.ServerCallClear]       += new Action<Player, string>(OnCallClear);
+            API.OnNetEvent(EventNames.ServerEmergencyCall, new Action<Player, int, string, bool>(OnEmergencyCall));
+            API.OnNetEvent(EventNames.ServerEmergencyCancel, new Action<Player, string>(OnEmergencyCancel));
+            API.OnNetEvent(EventNames.ServerEmergencyStatus, new Action<Player>(OnEmergencyStatusRequest));
+            API.OnNetEvent(EventNames.ServerCallClear, new Action<Player, string>(OnCallClear));
         }
 
         private async void OnEmergencyCall([FromSource] Player player, int departmentId, string description, bool anonymous)
@@ -53,7 +54,7 @@ namespace FivePRS.Server
                 if (!anonymous && _civilians is not null)
                     callerName = (await _civilians.GetActiveCharacterAsync(license))?.FullName ?? player.Name;
 
-                var position = API.GetEntityCoords(API.GetPlayerPed(player.Handle));
+                var position = Native.GetEntityCoords(Native.GetPlayerPed(player.StrHandle));
                 var department = (Department)departmentId;
                 var (callId, error) = _dispatch.CreateEmergencyCall(ServerId(player), callerName, department, text,
                     position.X, position.Y, position.Z);
@@ -122,9 +123,9 @@ namespace FivePRS.Server
         private bool TryGetPlayer(int serverId, out Player player)
         {
             player = null!;
-            if (serverId <= 0 || string.IsNullOrEmpty(API.GetPlayerName(serverId.ToString()))) return false;
+            if (serverId <= 0 || string.IsNullOrEmpty(Native.GetPlayerName(serverId.ToString()))) return false;
 
-            player = Players[serverId];
+            player = Players[serverId]!;
             return player is not null;
         }
     }

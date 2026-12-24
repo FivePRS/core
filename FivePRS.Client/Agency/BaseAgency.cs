@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client.Stations;
 using FivePRS.Client.VehicleSpawner;
 using FivePRS.Core.Config;
@@ -14,7 +14,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Client.Agency
 {
-    public abstract class BaseAgency : BaseScript, IAgency
+    public abstract class BaseAgency : IScript, IAgency
     {
         private Logger? _log;
 
@@ -42,11 +42,12 @@ namespace FivePRS.Client.Agency
 
         protected BaseAgency()
         {
+            SafeSynchronizationContext.Install();
             LoadedDepartments.Add(Department);
 
-            EventHandlers[EventNames.LocalDutyChanged] += new Action<bool, int>(OnLocalDutyChanged);
-            EventHandlers[EventNames.LocalCalloutReceived] += new Action<string>(OnLocalCalloutReceived);
-            EventHandlers["onClientResourceStop"] += new Action<string>(OnResourceStop);
+            API.OnEvent(EventNames.LocalDutyChanged, new Action<bool, int>(OnLocalDutyChanged));
+            API.OnEvent(EventNames.LocalCalloutReceived, new Action<string>(OnLocalCalloutReceived));
+            API.OnEvent("onClientResourceStop", new Action<string>(OnResourceStop));
         }
 
         public virtual Task OnDuty(PlayerData player)
@@ -102,7 +103,7 @@ namespace FivePRS.Client.Agency
 
         private void OnResourceStop(string resourceName)
         {
-            if (resourceName != API.GetCurrentResourceName() || !IsActive) return;
+            if (resourceName != Native.GetCurrentResourceName() || !IsActive) return;
 
             IsActive = false;
             if (Active == this) Active = null;

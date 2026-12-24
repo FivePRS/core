@@ -1,7 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -24,12 +25,12 @@ namespace FivePRS.Server
 
         private void RegisterStreetEvents()
         {
-            EventHandlers[EventNames.ServerStopIdentify] += new Action<Player, int, bool>(OnStopIdentify);
-            EventHandlers[EventNames.ServerStopPlate]    += new Action<Player, string, string, int, bool>(OnStopPlate);
-            EventHandlers[EventNames.ServerRunPlate]     += new Action<Player, string, string, int, bool, bool>(OnRunPlate);
-            EventHandlers[EventNames.ServerRunPerson]    += new Action<Player, int, bool>(OnRunPerson);
-            EventHandlers[EventNames.ServerPlateRead]    += new Action<Player, string>(OnPlateRead);
-            EventHandlers[EventNames.ServerRadarControl] += new Action<Player, string>(OnRadarControl);
+            API.OnNetEvent(EventNames.ServerStopIdentify, new Action<Player, int, bool>(OnStopIdentify));
+            API.OnNetEvent(EventNames.ServerStopPlate, new Action<Player, string, string, int, bool>(OnStopPlate));
+            API.OnNetEvent(EventNames.ServerRunPlate, new Action<Player, string, string, int, bool, bool>(OnRunPlate));
+            API.OnNetEvent(EventNames.ServerRunPerson, new Action<Player, int, bool>(OnRunPerson));
+            API.OnNetEvent(EventNames.ServerPlateRead, new Action<Player, string>(OnPlateRead));
+            API.OnNetEvent(EventNames.ServerRadarControl, new Action<Player, string>(OnRadarControl));
         }
 
         private void OnRadarControl([FromSource] Player player, string control)
@@ -37,16 +38,16 @@ namespace FivePRS.Server
             if (!ConfigManager.Settings.Radar.Enabled || Array.IndexOf(RadarControls, control) < 0) return;
             if (!Allow(player, "radarControls", l => l.RadarControls) || !TryGetOfficer(player, out _)) return;
 
-            var ped = API.GetPlayerPed(player.Handle);
-            var vehicle = API.GetVehiclePedIsIn(ped, false);
+            var ped = Native.GetPlayerPed(player.StrHandle);
+            var vehicle = Native.GetVehiclePedIsIn(ped, false);
             if (vehicle == 0) return;
 
-            var driver = API.GetPedInVehicleSeat(vehicle, DriverSeat);
+            var driver = Native.GetPedInVehicleSeat(vehicle, DriverSeat);
             if (driver == 0 || driver == ped) return;
 
-            var owner = API.NetworkGetEntityOwner(driver);
+            var owner = Native.NetworkGetEntityOwner(driver);
             var target = Players[owner];
-            if (target is null || API.GetPlayerPed(target.Handle) != driver) return;
+            if (target is null || Native.GetPlayerPed(target.StrHandle) != driver) return;
 
             TriggerClientEvent(target, EventNames.ClientRadarControl, control);
         }

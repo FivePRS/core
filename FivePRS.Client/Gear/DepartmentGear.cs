@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Loadout;
 using FivePRS.Client.Stations;
 using FivePRS.Client.VehicleSpawner;
@@ -154,7 +154,7 @@ namespace FivePRS.Client.Gear
 
         private static WeaponEntry ToEntry(WeaponDef weapon) => new()
         {
-            Hash         = (uint)API.GetHashKey(weapon.Name),
+            Hash         = (uint)Native.GetHashKey(weapon.Name),
             Ammo         = weapon.Ammo,
             SetAsCurrent = weapon.SetCurrent,
         };
@@ -173,7 +173,7 @@ namespace FivePRS.Client.Gear
 
         private static string VehicleLabel(string model)
         {
-            var label = API.GetLabelText(API.GetDisplayNameFromVehicleModel((uint)API.GetHashKey(model)));
+            var label = Native.GetLabelText(Native.GetDisplayNameFromVehicleModel((uint)Native.GetHashKey(model)));
             return string.IsNullOrEmpty(label) || label == "NULL" ? model : label;
         }
 

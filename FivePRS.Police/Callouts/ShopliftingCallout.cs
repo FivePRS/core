@@ -1,9 +1,10 @@
 using System;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
 using FivePRS.Client;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
 

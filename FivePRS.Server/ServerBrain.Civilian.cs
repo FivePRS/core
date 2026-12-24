@@ -1,7 +1,9 @@
 using System;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Events;
 using FivePRS.Server.Civilian;
 using FivePRS.Server.Database;
@@ -17,16 +19,16 @@ namespace FivePRS.Server
 
         private void RegisterCivilianEvents()
         {
-            EventHandlers[EventNames.ServerCivilianRequest]  += new Action<Player>(OnCivilianRequest);
-            EventHandlers[EventNames.ServerCharacterCreate]  += new Action<Player, string, string, string, string>(OnCharacterCreate);
-            EventHandlers[EventNames.ServerCharacterSelect]  += new Action<Player, int>(OnCharacterSelect);
-            EventHandlers[EventNames.ServerCharacterDelete]  += new Action<Player, int>(OnCharacterDelete);
-            EventHandlers[EventNames.ServerLicenseApply]     += new Action<Player, string>(OnLicenseApply);
-            EventHandlers[EventNames.ServerVehicleRegister]  += new Action<Player, string>(OnVehicleRegister);
-            EventHandlers[EventNames.ServerVehicleRemove]    += new Action<Player, int>(OnVehicleRemove);
-            EventHandlers[EventNames.ServerVehicleSetStolen] += new Action<Player, int, bool>(OnVehicleSetStolen);
-            EventHandlers[EventNames.ServerCharacterPhoto]   += new Action<Player, int, string>(OnCharacterPhoto);
-            EventHandlers[EventNames.ServerShowLicense]      += new Action<Player, int, string>(OnShowLicense);
+            API.OnNetEvent(EventNames.ServerCivilianRequest, new Action<Player>(OnCivilianRequest));
+            API.OnNetEvent(EventNames.ServerCharacterCreate, new Action<Player, string, string, string, string>(OnCharacterCreate));
+            API.OnNetEvent(EventNames.ServerCharacterSelect, new Action<Player, int>(OnCharacterSelect));
+            API.OnNetEvent(EventNames.ServerCharacterDelete, new Action<Player, int>(OnCharacterDelete));
+            API.OnNetEvent(EventNames.ServerLicenseApply, new Action<Player, string>(OnLicenseApply));
+            API.OnNetEvent(EventNames.ServerVehicleRegister, new Action<Player, string>(OnVehicleRegister));
+            API.OnNetEvent(EventNames.ServerVehicleRemove, new Action<Player, int>(OnVehicleRemove));
+            API.OnNetEvent(EventNames.ServerVehicleSetStolen, new Action<Player, int, bool>(OnVehicleSetStolen));
+            API.OnNetEvent(EventNames.ServerCharacterPhoto, new Action<Player, int, string>(OnCharacterPhoto));
+            API.OnNetEvent(EventNames.ServerShowLicense, new Action<Player, int, string>(OnShowLicense));
         }
 
         private void OnCharacterPhoto([FromSource] Player player, int characterId, string photo) =>
@@ -40,7 +42,7 @@ namespace FivePRS.Server
             var license = GetLicense(player);
             if (license is null) return;
 
-            if (!TryGetPlayer(targetId, out var target) || target.Handle == player.Handle || !AreNear(player, target, ShowCardRangeM))
+            if (!TryGetPlayer(targetId, out var target) || target.StrHandle == player.StrHandle || !AreNear(player, target, ShowCardRangeM))
             {
                 Notify(player, "~r~Nobody is close enough to show your license to.");
                 return;
@@ -66,8 +68,8 @@ namespace FivePRS.Server
 
         private static bool AreNear(Player first, Player second, float range)
         {
-            var a = API.GetEntityCoords(API.GetPlayerPed(first.Handle));
-            var b = API.GetEntityCoords(API.GetPlayerPed(second.Handle));
+            var a = Native.GetEntityCoords(Native.GetPlayerPed(first.StrHandle));
+            var b = Native.GetEntityCoords(Native.GetPlayerPed(second.StrHandle));
             if (a == Vector3.Zero || b == Vector3.Zero) return true;
             return Vector3.Distance(a, b) <= range;
         }
@@ -97,16 +99,16 @@ namespace FivePRS.Server
 
         private void OnVehicleRegister([FromSource] Player player, string model)
         {
-            var ped = API.GetPlayerPed(player.Handle);
-            var vehicle = ped == 0 ? 0 : API.GetVehiclePedIsIn(ped, false);
+            var ped = Native.GetPlayerPed(player.StrHandle);
+            var vehicle = ped == 0 ? 0 : Native.GetVehiclePedIsIn(ped, false);
 
-            if (vehicle == 0 || API.GetPedInVehicleSeat(vehicle, -1) != ped)
+            if (vehicle == 0 || Native.GetPedInVehicleSeat(vehicle, -1) != ped)
             {
                 TriggerClientEvent(player, EventNames.ClientCivilianError, "Get in the driver's seat of the vehicle you want to register.");
                 return;
             }
 
-            var plate = API.GetVehicleNumberPlateText(vehicle);
+            var plate = Native.GetVehicleNumberPlateText(vehicle);
             RunCivilian(player, (service, license) => service.RegisterVehicleAsync(license, plate, model),
                 AuditActions.VehicleRegistered, plate?.Trim() ?? string.Empty);
         }

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client;
 using FivePRS.Client.Agency;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Models;
 using FivePRS.Core.Police;
@@ -13,7 +15,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Police.Radar
 {
-    public class LidarGun : BaseScript
+    public class LidarGun : IScript
     {
         private const int AttackControl = 24;
         private const int VehicleShapeFlags = 2;
@@ -30,13 +32,13 @@ namespace FivePRS.Police.Radar
 
         public LidarGun()
         {
-            API.RegisterCommand(KeyCommands.Lidar, new Action<int, List<object>, string>((_, __, ___) => Toggle()), false);
-            API.RegisterKeyMapping(KeyCommands.Lidar, "FivePRS: Toggle lidar gun", "keyboard", "K");
+            CommandRegistry.Register(KeyCommands.Lidar, new Action<int, List<object>, string>((_, __, ___) => Toggle()), false);
+            KeyMappings.Register(KeyCommands.Lidar, "FivePRS: Toggle lidar gun", "K");
 
-            EventHandlers["onClientResourceStop"] += new Action<string>(name =>
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName()) Stop();
-            });
+                if (name == Native.GetCurrentResourceName()) Stop();
+            }));
         }
 
         private static RadarSettings Settings => ConfigManager.Settings.Radar;
@@ -61,33 +63,33 @@ namespace FivePRS.Police.Radar
 
             var ped = Game.PlayerPed.Handle;
             _device = Weapon();
-            _previousWeapon = (uint)API.GetSelectedPedWeapon(ped);
-            _hadDevice = API.HasPedGotWeapon(ped, _device, false);
-            _previousTint = _hadDevice ? API.GetPedWeaponTintIndex(ped, _device) : 0;
+            _previousWeapon = (uint)Native.GetSelectedPedWeapon(ped);
+            _hadDevice = Native.HasPedGotWeapon(ped, _device, 0);
+            _previousTint = _hadDevice ? Native.GetPedWeaponTintIndex(ped, _device) : 0;
 
-            API.GiveWeaponToPed(ped, _device, 1, false, true);
-            if (IsDefaultWeapon) API.SetPedWeaponTintIndex(ped, _device, LspdTint);
-            API.SetCurrentPedWeapon(ped, _device, true);
+            Native.GiveWeaponToPed(ped, _device, 1, false, true);
+            if (IsDefaultWeapon) Native.SetPedWeaponTintIndex(ped, _device, LspdTint);
+            Native.SetCurrentPedWeapon(ped, _device, true);
 
             _on = true;
             _aiming = false;
             Send("show", new { units = Settings.Metric ? "KM/H" : "MPH", anchor = HudAnchor.Minimap() });
-            Tick += OnTick;
+            Ticks.Add(OnTick);
         }
 
-        private bool IsDefaultWeapon => _device == (uint)API.GetHashKey(RadarSettings.DefaultLidarWeapon);
+        private bool IsDefaultWeapon => _device == (uint)Native.GetHashKey(RadarSettings.DefaultLidarWeapon);
 
         private static uint Weapon()
         {
-            var configured = (uint)API.GetHashKey(string.IsNullOrWhiteSpace(Settings.LidarWeapon) ? RadarSettings.DefaultLidarWeapon : Settings.LidarWeapon.Trim());
-            return API.IsWeaponValid(configured) ? configured : (uint)API.GetHashKey(RadarSettings.DefaultLidarWeapon);
+            var configured = (uint)Native.GetHashKey(string.IsNullOrWhiteSpace(Settings.LidarWeapon) ? RadarSettings.DefaultLidarWeapon : Settings.LidarWeapon.Trim());
+            return Native.IsWeaponValid(configured) ? configured : (uint)Native.GetHashKey(RadarSettings.DefaultLidarWeapon);
         }
 
         private void Stop()
         {
             if (!_on) return;
             _on = false;
-            Tick -= OnTick;
+            Ticks.Remove(OnTick);
             Send("hide", null);
 
             var ped = Game.PlayerPed;
@@ -95,33 +97,33 @@ namespace FivePRS.Police.Radar
 
             if (_hadDevice)
             {
-                if (IsDefaultWeapon) API.SetPedWeaponTintIndex(ped.Handle, _device, _previousTint);
+                if (IsDefaultWeapon) Native.SetPedWeaponTintIndex(ped.Handle, _device, _previousTint);
             }
-            else API.RemoveWeaponFromPed(ped.Handle, _device);
-            var restore = _previousWeapon != _device && API.HasPedGotWeapon(ped.Handle, _previousWeapon, false) ? _previousWeapon : Unarmed;
-            API.SetCurrentPedWeapon(ped.Handle, restore, true);
+            else Native.RemoveWeaponFromPed(ped.Handle, _device);
+            var restore = _previousWeapon != _device && Native.HasPedGotWeapon(ped.Handle, _previousWeapon, 0) ? _previousWeapon : Unarmed;
+            Native.SetCurrentPedWeapon(ped.Handle, restore, true);
         }
 
         private async Task OnTick()
         {
-            if (!CanUse || (uint)API.GetSelectedPedWeapon(Game.PlayerPed.Handle) != _device)
+            if (!CanUse || (uint)Native.GetSelectedPedWeapon(Game.PlayerPed.Handle) != _device)
             {
                 Stop();
                 return;
             }
 
-            API.DisablePlayerFiring(API.PlayerId(), true);
-            API.DisableControlAction(0, AttackControl, true);
+            Native.DisablePlayerFiring(Native.PlayerId(), true);
+            Native.DisableControlAction(0, AttackControl, true);
 
-            var aiming = API.IsPlayerFreeAiming(API.PlayerId());
-            if (aiming) API.HideHudComponentThisFrame(ReticleComponent);
+            var aiming = Native.IsPlayerFreeAiming(Native.PlayerId());
+            if (aiming) Native.HideHudComponentThisFrame(ReticleComponent);
             if (aiming != _aiming)
             {
                 _aiming = aiming;
                 Send("aim", new { aiming });
             }
 
-            if (API.IsDisabledControlJustPressed(0, AttackControl)) Measure();
+            if (Native.IsDisabledControlJustPressed(0, AttackControl)) Measure();
             await Task.FromResult(0);
         }
 
@@ -134,8 +136,8 @@ namespace FivePRS.Police.Radar
                 return;
             }
 
-            var distance = Vector3.Distance(Game.PlayerPed.Position, API.GetEntityCoords(target.Value, false));
-            var speed = Settings.ToDisplaySpeed(API.GetEntitySpeed(target.Value));
+            var distance = Vector3.Distance(Game.PlayerPed.Position, Native.GetEntityCoords(target.Value, false));
+            var speed = Settings.ToDisplaySpeed(Native.GetEntitySpeed(target.Value));
             SpeedClocks.Record(SpeedClockSource.Lidar, speed, null, (int)Math.Round(distance), target.Value);
             Send("reading", new
             {
@@ -148,18 +150,18 @@ namespace FivePRS.Police.Radar
         private static int? AimedVehicle()
         {
             var entity = 0;
-            if (!API.IsPlayerFreeAiming(API.PlayerId()) || !API.GetEntityPlayerIsFreeAimingAt(API.PlayerId(), ref entity) || entity == 0)
+            if (!Native.IsPlayerFreeAiming(Native.PlayerId()) || !Native.GetEntityPlayerIsFreeAimingAt(Native.PlayerId(), out entity) || entity == 0)
                 return null;
 
-            if (API.IsEntityAVehicle(entity)) return entity;
-            if (API.IsEntityAPed(entity) && API.IsPedInAnyVehicle(entity, false)) return API.GetVehiclePedIsIn(entity, false);
+            if (Native.IsEntityAVehicle(entity)) return entity;
+            if (Native.IsEntityAPed(entity) && Native.IsPedInAnyVehicle(entity, false)) return Native.GetVehiclePedIsIn(entity, false);
             return null;
         }
 
         private static int? RaycastVehicle()
         {
-            var origin = API.GetGameplayCamCoord();
-            var rotation = API.GetGameplayCamRot(2);
+            var origin = Native.GetGameplayCamCoord();
+            var rotation = Native.GetGameplayCamRot(2);
             var pitch = rotation.X * Math.PI / 180.0;
             var yaw = rotation.Z * Math.PI / 180.0;
             var direction = new Vector3(
@@ -168,18 +170,14 @@ namespace FivePRS.Police.Radar
                 (float)Math.Sin(pitch));
             var end = origin + direction * Settings.LidarRange;
 
-            var test = API.StartExpensiveSynchronousShapeTestLosProbe(origin.X, origin.Y, origin.Z, end.X, end.Y, end.Z,
+            var test = Native.StartExpensiveSynchronousShapeTestLosProbe(origin.X, origin.Y, origin.Z, end.X, end.Y, end.Z,
                 VehicleShapeFlags, Game.PlayerPed.Handle, 7);
 
-            var hit = false;
-            var position = Vector3.Zero;
-            var normal = Vector3.Zero;
-            var entity = 0;
-            API.GetShapeTestResult(test, ref hit, ref position, ref normal, ref entity);
-            return hit && entity != 0 && API.IsEntityAVehicle(entity) ? entity : null;
+            Native.GetShapeTestResult(test, out var hit, out _, out _, out var entity);
+            return hit != 0 && entity != 0 && Native.IsEntityAVehicle(entity) ? entity : null;
         }
 
         private static void Send(string type, object? payload) =>
-            API.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "lidar", type, payload }));
+            Native.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "lidar", type, payload }));
     }
 }

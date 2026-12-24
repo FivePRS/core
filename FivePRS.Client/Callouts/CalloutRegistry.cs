@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using CitizenFX.Core;
+using CitizenFX.Base;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
 
@@ -46,7 +46,7 @@ namespace FivePRS.Client.Callouts
 
         public void DiscoverAll()
         {
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            foreach (var asm in AssemblyHelper.GetScriptAssemblies())
             {
                 if (asm.IsDynamic) continue;
                 var name = asm.GetName().Name ?? "";

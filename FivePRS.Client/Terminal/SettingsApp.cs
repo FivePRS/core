@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.App;
 using FivePRS.Client.Dispatch;
 using FivePRS.Core.Config;
@@ -49,7 +49,7 @@ namespace FivePRS.Client.Terminal
         {
             var terminal = ConfigManager.Settings.Terminal;
             var unit     = DispatchClient.LocalUnit;
-            var version  = API.GetResourceMetadata(API.GetCurrentResourceName(), "version", 0);
+            var version  = Native.GetResourceMetadata(Native.GetCurrentResourceName(), "version", 0);
             var selected = TerminalPanel.Wallpaper.Length > 0 ? TerminalPanel.Wallpaper : $"id:{terminal.DefaultWallpaper}";
 
             return new
@@ -99,10 +99,6 @@ namespace FivePRS.Client.Terminal
             }
         }
 
-        private static string KeyLabel(string command)
-        {
-            var button = API.GetControlInstructionalButton(0, unchecked((int)((uint)API.GetHashKey(command) | 0x80000000)), 1);
-            return button is not null && button.StartsWith("t_") ? button.Substring(2) : "Not set";
-        }
+        private static string KeyLabel(string command) => KeyMappings.Label(command) ?? "Not set";
     }
 }

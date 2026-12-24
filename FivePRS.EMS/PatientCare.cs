@@ -1,9 +1,10 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Stations;
 using FivePRS.Core.Config;
 
@@ -123,7 +124,7 @@ namespace FivePRS.EMS
 
         private void Load(Vehicle vehicle)
         {
-            var seat = RearSeats.Where(s => API.IsVehicleSeatFree(vehicle.Handle, s)).Cast<int?>().FirstOrDefault();
+            var seat = RearSeats.Where(s => Native.IsVehicleSeatFree(vehicle.Handle, s, false)).Cast<int?>().FirstOrDefault();
             if (seat is null)
             {
                 ClientBrain.ShowNotification("~r~No free seat~w~ for the patient in this vehicle.", "~b~EMS");
@@ -131,7 +132,7 @@ namespace FivePRS.EMS
             }
 
             _patient.Task.ClearAll();
-            API.TaskWarpPedIntoVehicle(_patient.Handle, vehicle.Handle, seat.Value);
+            Native.TaskWarpPedIntoVehicle(_patient.Handle, vehicle.Handle, seat.Value);
 
             _transport = vehicle;
             _hospital  = Hospitals.Nearest(vehicle.Position);
@@ -153,15 +154,15 @@ namespace FivePRS.EMS
 
         private Vehicle? FindTransport() =>
             World.GetAllVehicles()
-                .Where(v => v.Exists() && API.GetVehicleClass(v.Handle) == EmergencyClass &&
+                .Where(v => v.Exists() && Native.GetVehicleClass(v.Handle) == EmergencyClass &&
                             Vector3.Distance(v.Position, _patient.Position) <= LoadRange &&
-                            RearSeats.Any(s => API.IsVehicleSeatFree(v.Handle, s)))
+                            RearSeats.Any(s => Native.IsVehicleSeatFree(v.Handle, s, false)))
                 .OrderBy(v => Vector3.Distance(v.Position, _patient.Position))
                 .FirstOrDefault();
 
         private static string VehicleName(Vehicle vehicle)
         {
-            var label = API.GetLabelText(API.GetDisplayNameFromVehicleModel((uint)vehicle.Model.Hash));
+            var label = Native.GetLabelText(Native.GetDisplayNameFromVehicleModel((uint)vehicle.Model.Hash));
             return string.IsNullOrEmpty(label) || label == "NULL" ? "vehicle" : label.ToLowerInvariant();
         }
 

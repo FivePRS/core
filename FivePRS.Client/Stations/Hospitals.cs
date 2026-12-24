@@ -1,5 +1,5 @@
 using System.Linq;
-using CitizenFX.Core;
+using System.Numerics;
 using FivePRS.Core.Config;
 using FivePRS.Core.Models;
 

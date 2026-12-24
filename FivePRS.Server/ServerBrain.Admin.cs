@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
-using FivePRS.Server.Framework;
 using FivePRS.Server.Database;
+using FivePRS.Server.Framework;
 
 namespace FivePRS.Server
 {
@@ -29,11 +29,11 @@ namespace FivePRS.Server
 
         private void RegisterAdminCommand(string name, string usage, int requiredArgs, Func<Player?, string[], Task<CommandResult>> handler)
         {
-            API.RegisterCommand(name, new Action<int, List<object>, string>(async (source, rawArgs, _) =>
+            CommandRegistry.Register(name, new Action<int, List<object>, string>(async (source, rawArgs, _) =>
             {
                 var caller = source == 0 ? null : Players[source];
 
-                if (caller is not null && !_permissions.IsAdmin(caller.Handle))
+                if (caller is not null && !_permissions.IsAdmin(caller.StrHandle))
                 {
                     Reply(caller, CommandResult.Failed("You do not have permission to use this command."));
                     Audit(AuditActions.PermissionDenied, caller, null, name);
@@ -137,9 +137,9 @@ namespace FivePRS.Server
             if (primary is null) return Task.FromResult(CommandResult.Failed($"Call #{callId} is not active."));
 
             string? targetLicense = null;
-            if (primary.Value > 0)
+            var owner = primary.Value > 0 ? Players[primary.Value] : null;
+            if (owner is not null)
             {
-                var owner = Players[primary.Value];
                 TriggerClientEvent(owner, EventNames.ClientEndCallout);
                 Notify(owner, $"~o~Call #{callId} was closed by dispatch.");
                 targetLicense = GetLicense(owner);
@@ -169,9 +169,9 @@ namespace FivePRS.Server
             target = null!;
             data   = null!;
 
-            if (!int.TryParse(arg, out var id) || string.IsNullOrEmpty(API.GetPlayerName(id.ToString()))) return false;
+            if (!int.TryParse(arg, out var id) || string.IsNullOrEmpty(Native.GetPlayerName(id.ToString()))) return false;
 
-            target = Players[id];
+            target = Players[id]!;
             return TryGetCached(target, out _, out data);
         }
 

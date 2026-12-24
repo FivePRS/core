@@ -1,10 +1,11 @@
 using System;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Tasks;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
@@ -98,7 +99,7 @@ namespace FivePRS.Police.Callouts
 
             var spawnPos     = _spawnPos;
             var spawnHeading = 0f;
-            if (API.GetClosestVehicleNodeWithHeading(_spawnPos.X, _spawnPos.Y, _spawnPos.Z, ref spawnPos, ref spawnHeading, 1, 3f, 0))
+            if (Native.GetClosestVehicleNodeWithHeading(_spawnPos.X, _spawnPos.Y, _spawnPos.Z, out spawnPos, out spawnHeading, 1, 3f, 0))
                 spawnPos.Z += 0.5f;
             else
                 spawnPos = _spawnPos;
@@ -114,8 +115,8 @@ namespace FivePRS.Police.Callouts
             vehModel.MarkAsNoLongerNeeded();
             if (_car is null || !_car.Exists()) { CalloutFailed(); return; }
 
-            API.SetVehicleNumberPlateText(_car.Handle, _plate);
-            API.SetVehicleEngineOn(_car.Handle, true, true, false);
+            Native.SetVehicleNumberPlateText(_car.Handle, _plate);
+            Native.SetVehicleEngineOn(_car.Handle, true, true, false);
 
             var pedModel = new Model(_driverModel);
             if (!await pedModel.Request(7_000))
@@ -128,11 +129,11 @@ namespace FivePRS.Police.Callouts
             pedModel.MarkAsNoLongerNeeded();
             if (_driver is null || !_driver.Exists()) { CalloutFailed(); return; }
 
-            API.TaskWarpPedIntoVehicle(_driver.Handle, _car.Handle, (int)VehicleSeat.Driver);
+            Native.TaskWarpPedIntoVehicle(_driver.Handle, _car.Handle, (int)VehicleSeat.Driver);
             _driver.BlockPermanentEvents = true;
             _driver.IsInvincible         = false;
 
-            API.TaskVehicleDriveWander(_driver.Handle, _car.Handle, 15f, 786603);
+            Native.TaskVehicleDriveWander(_driver.Handle, _car.Handle, 15f, 786603);
 
             areaBlip.Delete();
             var blip       = TrackBlip(_car.AttachBlip());
@@ -187,9 +188,9 @@ namespace FivePRS.Police.Callouts
             if (_driver is null || _car is null) return;
 
             _fleeing = true;
-            API.SetDriverAggressiveness(_driver.Handle, 1.0f);
-            API.SetDriverAbility(_driver.Handle, 1.0f);
-            API.TaskVehicleDriveToCoordLongrange(
+            Native.SetDriverAggressiveness(_driver.Handle, 1.0f);
+            Native.SetDriverAbility(_driver.Handle, 1.0f);
+            Native.TaskVehicleDriveToCoordLongrange(
                 _driver.Handle,
                 _car.Handle,
                 _fleeDest.X, _fleeDest.Y, _fleeDest.Z,
@@ -239,8 +240,8 @@ namespace FivePRS.Police.Callouts
 
                 if (_car.Speed < 0.5f && distToPlayer < SurrenderDistM)
                 {
-                    bool driverIn = API.GetPedInVehicleSeat(
-                        _car.Handle, (int)VehicleSeat.Driver) == _driver.Handle;
+                    bool driverIn = Native.GetPedInVehicleSeat(
+                        _car.Handle, (int)VehicleSeat.Driver, false) == _driver.Handle;
 
                     if (driverIn)
                     {

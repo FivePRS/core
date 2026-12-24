@@ -1,6 +1,7 @@
 using System;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Server.Database;
@@ -11,8 +12,8 @@ namespace FivePRS.Server
     {
         private void RegisterBackupEvents()
         {
-            EventHandlers[EventNames.ServerRequestBackup] += new Action<Player, int>(OnRequestBackup);
-            EventHandlers[EventNames.ServerCancelBackup]  += new Action<Player>(OnCancelBackup);
+            API.OnNetEvent(EventNames.ServerRequestBackup, new Action<Player, int>(OnRequestBackup));
+            API.OnNetEvent(EventNames.ServerCancelBackup, new Action<Player>(OnCancelBackup));
         }
 
         private void OnRequestBackup([FromSource] Player player, int code)
@@ -26,7 +27,7 @@ namespace FivePRS.Server
             }
 
             var requesterId = ServerId(player);
-            var position = API.GetEntityCoords(API.GetPlayerPed(player.Handle));
+            var position = Native.GetEntityCoords(Native.GetPlayerPed(player.StrHandle));
             var (callId, error) = _dispatch.RequestBackup(requesterId, code, position.X, position.Y, position.Z);
             if (error is not null)
             {

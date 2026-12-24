@@ -1,13 +1,16 @@
 using System.Collections.Generic;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
+using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
 
 namespace FivePRS.Client.Terminal
 {
-    public abstract class TerminalApp : BaseScript
+    public abstract class TerminalApp : IScript
     {
         protected TerminalApp()
         {
+            SafeSynchronizationContext.Install();
             TerminalApps.Register(this);
         }
 

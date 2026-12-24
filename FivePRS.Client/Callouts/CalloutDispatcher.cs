@@ -1,9 +1,10 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
@@ -136,7 +137,7 @@ namespace FivePRS.Client.Callouts
 
             try
             {
-                var callout = (CalloutBase)Activator.CreateInstance(entry.Type);
+                var callout = (CalloutBase)Activator.CreateInstance(entry.Type)!;
                 if (!callout.CanBeDispatched()) return null;
 
                 if (string.IsNullOrEmpty(data.Description))
@@ -162,7 +163,7 @@ namespace FivePRS.Client.Callouts
             AcceptPressed = false;
             DeclinePressed = false;
 
-            SetOffer(callout.Data, API.GetGameTimer() + ConfigManager.Settings.AcceptWindowSeconds * 1000);
+            SetOffer(callout.Data, Native.GetGameTimer() + ConfigManager.Settings.AcceptWindowSeconds * 1000);
             var accepted = await RunAcceptWindowAsync(ct);
             SetOffer(null, 0);
 
@@ -237,19 +238,19 @@ namespace FivePRS.Client.Callouts
 
         private static async Task<bool> RunAcceptWindowAsync(CancellationToken ct)
         {
-            var end = API.GetGameTimer() + ConfigManager.Settings.AcceptWindowSeconds * 1000;
+            var end = Native.GetGameTimer() + ConfigManager.Settings.AcceptWindowSeconds * 1000;
 
             while (!ct.IsCancellationRequested)
             {
                 if (AcceptPressed) return true;
                 if (DeclinePressed) return false;
 
-                var remainingMs = end - API.GetGameTimer();
+                var remainingMs = end - Native.GetGameTimer();
                 if (remainingMs <= 0) return false;
 
                 ClientBrain.ShowHelp($"~y~[ DISPATCH ]~w~ {Binds.Accept} Accept  {Binds.Decline} Decline ({remainingMs / 1000 + 1}s)", -1);
 
-                await BaseScript.Delay(0);
+                await API.Delay(0);
             }
 
             return false;

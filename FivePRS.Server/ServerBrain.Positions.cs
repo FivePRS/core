@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -20,9 +22,9 @@ namespace FivePRS.Server
 
         private void RegisterPositionEvents()
         {
-            EventHandlers[EventNames.ServerReportPosition]      += new Action<Player, float, float, float, float>(OnReportPosition);
-            EventHandlers[EventNames.ServerLastPositionRequest] += new Action<Player>(OnLastPositionRequest);
-            Tick += FlushPositionsTickAsync;
+            API.OnNetEvent(EventNames.ServerReportPosition, new Action<Player, float, float, float, float>(OnReportPosition));
+            API.OnNetEvent(EventNames.ServerLastPositionRequest, new Action<Player>(OnLastPositionRequest));
+            API.EveryTick(FlushPositionsTickAsync);
         }
 
         private void OnReportPosition([FromSource] Player player, float x, float y, float z, float heading)
@@ -110,7 +112,7 @@ namespace FivePRS.Server
 
         private async Task FlushPositionsTickAsync()
         {
-            await Delay(PositionFlushMs);
+            await API.Delay(PositionFlushMs);
             foreach (var license in _unsavedPositions.ToList())
                 await SavePositionAsync(license);
         }

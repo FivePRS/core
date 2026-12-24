@@ -1,5 +1,5 @@
-using CitizenFX.Core;
 using FivePRS.Client.Dispatch;
+using FivePRS.Client.Gta;
 
 namespace FivePRS.Client.App
 {

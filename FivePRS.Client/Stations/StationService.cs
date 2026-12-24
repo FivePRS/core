@@ -1,8 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Client.VehicleSpawner;
 using FivePRS.Core.Config;
 using FivePRS.Core.Models;
@@ -78,10 +79,10 @@ namespace FivePRS.Client.Stations
             var duty    = PositionOf(station);
             var node    = Vector3.Zero;
             var heading = 0f;
-            if (!API.GetClosestVehicleNodeWithHeading(duty.X, duty.Y, duty.Z, ref node, ref heading, 1, 3f, 0)) return null;
+            if (!Native.GetClosestVehicleNodeWithHeading(duty.X, duty.Y, duty.Z, out node, out heading, 1, 3f, 0)) return null;
 
             var kerb = Vector3.Zero;
-            var position = API.GetSafeCoordForPed(node.X, node.Y, node.Z, true, ref kerb, 16) ? kerb : node;
+            var position = Native.GetSafeCoordForPed(node.X, node.Y, node.Z, true, out kerb, 16) ? kerb : node;
 
             DerivedGarages[station.Id] = position;
             return position;
@@ -101,7 +102,7 @@ namespace FivePRS.Client.Stations
         public static void SetRoute(StationDef station)
         {
             var position = PositionOf(station);
-            API.SetNewWaypoint(position.X, position.Y);
+            Native.SetNewWaypoint(position.X, position.Y);
         }
 
         public static Task TeleportAsync(StationDef station) => Teleporter.ToAsync(PositionOf(station), station.Heading);
@@ -110,7 +111,7 @@ namespace FivePRS.Client.Stations
         {
             foreach (var spot in station.Parking.Where(p => p.Length >= 4))
             {
-                if (!API.IsPositionOccupied(spot[0], spot[1], spot[2], ParkingClearance, false, true, false, false, false, 0, false))
+                if (!Native.IsPositionOccupied(spot[0], spot[1], spot[2], ParkingClearance, false, true, false, false, false, 0, false))
                     return new SpawnPoint(new Vector3(spot[0], spot[1], spot[2]), spot[3]);
             }
 
@@ -118,7 +119,7 @@ namespace FivePRS.Client.Stations
             var node     = Vector3.Zero;
             var heading  = 0f;
 
-            return API.GetClosestVehicleNodeWithHeading(position.X, position.Y, position.Z, ref node, ref heading, 1, 3f, 0)
+            return Native.GetClosestVehicleNodeWithHeading(position.X, position.Y, position.Z, out node, out heading, 1, 3f, 0)
                 ? new SpawnPoint(node, heading)
                 : new SpawnPoint(position, station.Heading);
         }

@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Client.Script;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client.Appearance;
 using FivePRS.Client.Callouts;
 using FivePRS.Client.Dispatch;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Terminal;
 using FivePRS.Client.Terminal.Apps;
 using FivePRS.Core.Civilian;
@@ -19,7 +22,7 @@ using Newtonsoft.Json.Serialization;
 
 namespace FivePRS.Client.App
 {
-    public class AppClient : BaseScript
+    public class AppClient : IScript
     {
         private static readonly Logger Log = Logger.For("Terminal");
 
@@ -36,24 +39,25 @@ namespace FivePRS.Client.App
 
         public AppClient()
         {
-            EventHandlers[EventNames.ClientReceivePlayerData] += new Action<string>(OnPlayerData);
-            EventHandlers[EventNames.ClientEntryOptions]      += new Action<string>(OnEntryOptions);
-            EventHandlers[EventNames.ClientEntryRejected]     += new Action<string>(OnRejected);
-            EventHandlers[EventNames.ClientCivilianState]     += new Action<string>(OnCivilianState);
-            EventHandlers[EventNames.ClientCivilianError]     += new Action<string>(OnCivilianError);
-            EventHandlers[EventNames.ClientLookupResult]      += new Action<string>(OnLookupResult);
-            EventHandlers[EventNames.ClientLookupError]       += new Action<string>(OnLookupError);
-            EventHandlers[EventNames.ClientReports]           += new Action<string>(OnReports);
-            EventHandlers[EventNames.ClientSpeedClocks]       += new Action<string>(OnSpeedClocks);
-            EventHandlers[EventNames.ClientEmergencyStatus]   += new Action<string>(OnEmergencyStatus);
-            EventHandlers[EventNames.ClientEmergencyError]    += new Action<string>(OnEmergencyError);
-            EventHandlers[EventNames.ClientAdminState]        += new Action<string>(OnAdminState);
-            EventHandlers[EventNames.LocalDutyChanged]        += new Action<bool, int>(OnDutyChanged);
-            EventHandlers[EventNames.LocalOpenMenu]           += new Action<string>(OnOpenRequested);
-            EventHandlers[EventNames.ClientPreferences]       += new Action<string, string>(OnPreferences);
-            EventHandlers[EventNames.ClientAdminTeleport]     += new Action<float, float, float>(OnAdminTeleport);
-            EventHandlers[EventNames.ClientShowCard]          += new Action<string>(OnShowCard);
-            EventHandlers["onClientResourceStop"]             += new Action<string>(OnResourceStop);
+            SafeSynchronizationContext.Install();
+            API.OnNetEvent(EventNames.ClientReceivePlayerData, new Action<string>(OnPlayerData));
+            API.OnNetEvent(EventNames.ClientEntryOptions, new Action<string>(OnEntryOptions));
+            API.OnNetEvent(EventNames.ClientEntryRejected, new Action<string>(OnRejected));
+            API.OnNetEvent(EventNames.ClientCivilianState, new Action<string>(OnCivilianState));
+            API.OnNetEvent(EventNames.ClientCivilianError, new Action<string>(OnCivilianError));
+            API.OnNetEvent(EventNames.ClientLookupResult, new Action<string>(OnLookupResult));
+            API.OnNetEvent(EventNames.ClientLookupError, new Action<string>(OnLookupError));
+            API.OnNetEvent(EventNames.ClientReports, new Action<string>(OnReports));
+            API.OnNetEvent(EventNames.ClientSpeedClocks, new Action<string>(OnSpeedClocks));
+            API.OnNetEvent(EventNames.ClientEmergencyStatus, new Action<string>(OnEmergencyStatus));
+            API.OnNetEvent(EventNames.ClientEmergencyError, new Action<string>(OnEmergencyError));
+            API.OnNetEvent(EventNames.ClientAdminState, new Action<string>(OnAdminState));
+            API.OnEvent(EventNames.LocalDutyChanged, new Action<bool, int>(OnDutyChanged));
+            API.OnEvent(EventNames.LocalOpenMenu, new Action<string>(OnOpenRequested));
+            API.OnNetEvent(EventNames.ClientPreferences, new Action<string, string>(OnPreferences));
+            API.OnNetEvent(EventNames.ClientAdminTeleport, new Action<float, float, float>(OnAdminTeleport));
+            API.OnNetEvent(EventNames.ClientShowCard, new Action<string>(OnShowCard));
+            API.OnEvent("onClientResourceStop", new Action<string>(OnResourceStop));
 
             DispatchClient.SnapshotUpdated += Refresh;
             TerminalApps.Changed           += Refresh;
@@ -61,8 +65,8 @@ namespace FivePRS.Client.App
             CivilianPanel.AppearanceRequested += OpenCreator;
             CivilianPanel.MugshotRequested    += TakeMugshot;
 
-            API.RegisterCommand(KeyCommands.Menu, new Action<int, List<object>, string>((_, __, ___) => Toggle()), false);
-            API.RegisterKeyMapping(KeyCommands.Menu, "FivePRS: Open menu", "keyboard", "F5");
+            CommandRegistry.Register(KeyCommands.Menu, new Action<int, List<object>, string>((_, __, ___) => Toggle()), false);
+            KeyMappings.Register(KeyCommands.Menu, "FivePRS: Open menu", "F5");
 
             RegisterCallback("appClose",     _    => Close());
             RegisterCallback("appOpen",      data => OnAppOpen(data));
@@ -284,7 +288,7 @@ namespace FivePRS.Client.App
             }
 
             Close();
-            await Delay(MugshotSettleMs);
+            await API.Delay(MugshotSettleMs);
 
             var photo = await Mugshot.CaptureAsync();
             if (photo is null)
@@ -314,7 +318,7 @@ namespace FivePRS.Client.App
 
             if (isOnDuty || _creatorPending is null) return;
 
-            await Delay(CreatorAfterDutyMs);
+            await API.Delay(CreatorAfterDutyMs);
             var active = CivilianPanel.ActiveCharacter;
             if (active is null || active.Id != _creatorPending || ClientBrain.LocalPlayerData.IsOnDuty) return;
 
@@ -352,7 +356,7 @@ namespace FivePRS.Client.App
         private void Open(string? app)
         {
             if (!_open)
-                Tick += HoldFocusAsync;
+                Ticks.Add(HoldFocusAsync);
 
             _open = true;
             NuiFocus.Take();
@@ -367,7 +371,7 @@ namespace FivePRS.Client.App
             if (!_open) return;
 
             _open = false;
-            Tick -= HoldFocusAsync;
+            Ticks.Remove(HoldFocusAsync);
             NuiFocus.Release();
             Send("close", null);
         }
@@ -385,12 +389,12 @@ namespace FivePRS.Client.App
             if (_open)
                 NuiFocus.EnsureTaken();
 
-            await Delay(250);
+            await API.Delay(250);
         }
 
         private void OnResourceStop(string resourceName)
         {
-            if (resourceName == API.GetCurrentResourceName() && _open)
+            if (resourceName == Native.GetCurrentResourceName() && _open)
                 NuiFocus.Release();
         }
 
@@ -414,16 +418,16 @@ namespace FivePRS.Client.App
         private static void Send(string type, object? payload) => SendTo("app", type, payload);
 
         private static void SendTo(string screen, string type, object? payload) =>
-            API.SendNuiMessage(JsonConvert.SerializeObject(new { screen, type, payload }, JsonSettings));
+            Native.SendNuiMessage(JsonConvert.SerializeObject(new { screen, type, payload }, JsonSettings));
 
         private void RegisterCallback(string name, Action<IDictionary<string, object>> handler)
         {
-            API.RegisterNuiCallbackType(name);
-            EventHandlers[$"__cfx_nui:{name}"] += new Action<IDictionary<string, object>, CallbackDelegate>((data, callback) =>
+            Native.RegisterNuiCallbackType(name);
+            API.OnNuiEvent(name, new Action<IDictionary<string, object>, NuiCallback>((data, callback) =>
             {
                 try
                 {
-                    handler(data);
+                    handler(NuiPayload.Map(data));
                 }
                 catch (Exception ex)
                 {
@@ -431,7 +435,7 @@ namespace FivePRS.Client.App
                 }
 
                 callback("ok");
-            });
+            }));
         }
     }
 }

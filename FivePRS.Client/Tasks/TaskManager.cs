@@ -1,6 +1,7 @@
-﻿using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+﻿using System.Numerics;
+using System.Threading.Tasks;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 
 namespace FivePRS.Client.Tasks
 {
@@ -28,7 +29,7 @@ namespace FivePRS.Client.Tasks
                     break;
 
                 case PedTaskType.PutHandsUp:
-                    API.TaskHandsUp(ped.Handle, -1, Game.PlayerPed.Handle, -1, false);
+                    Native.TaskHandsUp(ped.Handle, -1, Game.PlayerPed.Handle, -1, 0);
                     break;
 
                 case PedTaskType.Kneel:
@@ -52,7 +53,7 @@ namespace FivePRS.Client.Tasks
                     break;
 
                 case PedTaskType.FleeFromPlayer:
-                    API.TaskSmartFleePed(ped.Handle, Game.PlayerPed.Handle, 200f, -1, false, false);
+                    Native.TaskSmartFleePed(ped.Handle, Game.PlayerPed.Handle, 200f, -1, false, false);
                     break;
 
                 case PedTaskType.Surrender:
@@ -77,16 +78,16 @@ namespace FivePRS.Client.Tasks
         public static async Task WaitForPedToReachPositionAsync(Ped ped, Vector3 target, float radius = 2f)
         {
             while (ped.Exists() && Vector3.Distance(ped.Position, target) > radius)
-                await BaseScript.Delay(100);
+                await API.Delay(100);
         }
 
         private static async Task LoadAnimDictAsync(string dict)
         {
-            if (API.HasAnimDictLoaded(dict)) return;
+            if (Native.HasAnimDictLoaded(dict)) return;
 
-            API.RequestAnimDict(dict);
-            for (var i = 0; i < 100 && !API.HasAnimDictLoaded(dict); i++)
-                await BaseScript.Delay(50);
+            Native.RequestAnimDict(dict);
+            for (var i = 0; i < 100 && !Native.HasAnimDictLoaded(dict); i++)
+                await API.Delay(50);
         }
     }
 }

@@ -1,16 +1,18 @@
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client;
 using FivePRS.Client.Agency;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
 
 namespace FivePRS.EMS
 {
-    public class ReviveManager : BaseScript
+    public class ReviveManager : IScript
     {
         private const float ReviveRange = 2.5f;
         private const int ReviveMs = 6_000;
@@ -22,7 +24,7 @@ namespace FivePRS.EMS
         public ReviveManager()
         {
             Interactions.Register(TryRevive);
-            Tick += PromptTick;
+            Ticks.Add(PromptTick);
         }
 
         private static bool CanRevive =>
@@ -30,16 +32,16 @@ namespace FivePRS.EMS
 
         private async Task PromptTick()
         {
-            await Delay(ScanIntervalMs);
+            await API.Delay(ScanIntervalMs);
 
             _target = CanRevive ? FindDowned() : null;
             if (_target is not null)
-                ClientBrain.ShowHelp($"{Binds.Interact} Revive {API.GetPlayerName(API.GetPlayerFromServerId(_target.Value))}", ScanIntervalMs + 100);
+                ClientBrain.ShowHelp($"{Binds.Interact} Revive {Native.GetPlayerName(Native.GetPlayerFromServerId(_target.Value))}", ScanIntervalMs + 100);
         }
 
         private static int? FindDowned()
         {
-            var own = API.GetPlayerServerId(API.PlayerId());
+            var own = Native.GetPlayerServerId(Native.PlayerId());
             foreach (var serverId in DeathManager.DownedPlayers.Where(id => id != own))
             {
                 var position = PositionOf(serverId);
@@ -52,11 +54,11 @@ namespace FivePRS.EMS
 
         private static Vector3? PositionOf(int serverId)
         {
-            var player = API.GetPlayerFromServerId(serverId);
+            var player = Native.GetPlayerFromServerId(serverId);
             if (player < 0) return null;
 
-            var ped = API.GetPlayerPed(player);
-            return ped == 0 ? null : API.GetEntityCoords(ped, true);
+            var ped = Native.GetPlayerPed(player);
+            return ped == 0 ? null : Native.GetEntityCoords(ped, true);
         }
 
         private static bool TryRevive()

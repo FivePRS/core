@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Logging;
 
 namespace FivePRS.Client.VehicleSpawner
@@ -46,14 +47,14 @@ namespace FivePRS.Client.VehicleSpawner
 
         private static readonly Random Rng = new();
 
-        private CitizenFX.Core.Vehicle? _vehicle;
+        private Gta.Vehicle? _vehicle;
         private Blip?                   _vehicleBlip;
 
         public bool HasVehicle => _vehicle is not null && _vehicle.Exists();
 
-        public CitizenFX.Core.Vehicle? Current => HasVehicle ? _vehicle : null;
+        public Gta.Vehicle? Current => HasVehicle ? _vehicle : null;
 
-        public async Task<CitizenFX.Core.Vehicle?> SpawnAsync(PatrolVehicleConfig config, SpawnPoint spawn, bool warpIn)
+        public async Task<Gta.Vehicle?> SpawnAsync(PatrolVehicleConfig config, SpawnPoint spawn, bool warpIn)
         {
             Despawn();
 
@@ -73,7 +74,7 @@ namespace FivePRS.Client.VehicleSpawner
                 return null;
             }
 
-            _vehicle = await CitizenFX.Core.World.CreateVehicle(model, spawn.Position, spawn.Heading);
+            _vehicle = await Gta.World.CreateVehicle(model, spawn.Position, spawn.Heading);
             model.MarkAsNoLongerNeeded();
 
             if (_vehicle is null || !_vehicle.Exists())
@@ -106,11 +107,11 @@ namespace FivePRS.Client.VehicleSpawner
 
         public static SpawnPoint RoadSpawnPoint()
         {
-            var streetPos = CitizenFX.Core.World.GetNextPositionOnStreet(Game.PlayerPed.Position);
-            return new SpawnPoint(streetPos, API.GetEntityHeading(Game.PlayerPed.Handle));
+            var streetPos = Gta.World.GetNextPositionOnStreet(Game.PlayerPed.Position);
+            return new SpawnPoint(streetPos, Native.GetEntityHeading(Game.PlayerPed.Handle));
         }
 
-        private static void ConfigureVehicle(CitizenFX.Core.Vehicle vehicle, PatrolVehicleConfig config)
+        private static void ConfigureVehicle(Gta.Vehicle vehicle, PatrolVehicleConfig config)
         {
             var h = vehicle.Handle;
 
@@ -118,38 +119,38 @@ namespace FivePRS.Client.VehicleSpawner
             vehicle.FuelLevel = 100f;
 
             if (config.PrimaryColor >= 0 && config.SecondaryColor >= 0)
-                API.SetVehicleColours(h, config.PrimaryColor, config.SecondaryColor);
+                Native.SetVehicleColours(h, config.PrimaryColor, config.SecondaryColor);
 
             if (config.DirtLevel >= 0)
-                API.SetVehicleDirtLevel(h, config.DirtLevel);
+                Native.SetVehicleDirtLevel(h, config.DirtLevel);
 
             if (config.Livery >= 0)
-                API.SetVehicleLivery(h, config.Livery);
+                Native.SetVehicleLivery(h, config.Livery);
 
             if (!string.IsNullOrWhiteSpace(config.PlateText))
-                API.SetVehicleNumberPlateText(h, config.PlateText);
+                Native.SetVehicleNumberPlateText(h, config.PlateText);
 
             foreach (var id in config.ForcedExtras)
-                API.SetVehicleExtra(h, id, false);
+                Native.SetVehicleExtra(h, id, false);
             foreach (var id in config.DisabledExtras)
-                API.SetVehicleExtra(h, id, true);
+                Native.SetVehicleExtra(h, id, true);
 
             if (config.NeonColor is { Length: 3 })
             {
-                API.SetVehicleNeonLightEnabled(h, 0, true);
-                API.SetVehicleNeonLightEnabled(h, 1, true);
-                API.SetVehicleNeonLightEnabled(h, 2, true);
-                API.SetVehicleNeonLightEnabled(h, 3, true);
-                API.SetVehicleNeonLightsColour(h, config.NeonColor[0], config.NeonColor[1], config.NeonColor[2]);
+                Native.SetVehicleNeonLightEnabled(h, 0, true);
+                Native.SetVehicleNeonLightEnabled(h, 1, true);
+                Native.SetVehicleNeonLightEnabled(h, 2, true);
+                Native.SetVehicleNeonLightEnabled(h, 3, true);
+                Native.SetVehicleNeonLightsColour(h, config.NeonColor[0], config.NeonColor[1], config.NeonColor[2]);
             }
         }
 
-        private static void WarpPlayerIn(CitizenFX.Core.Vehicle vehicle)
+        private static void WarpPlayerIn(Gta.Vehicle vehicle)
         {
-            API.TaskWarpPedIntoVehicle(Game.PlayerPed.Handle, vehicle.Handle, -1);
+            Native.TaskWarpPedIntoVehicle(Game.PlayerPed.Handle, vehicle.Handle, -1);
         }
 
-        private void AddVehicleBlip(CitizenFX.Core.Vehicle vehicle, string modelName)
+        private void AddVehicleBlip(Gta.Vehicle vehicle, string modelName)
         {
             _vehicleBlip          = vehicle.AttachBlip();
             _vehicleBlip.Sprite   = BlipSprite.PersonalVehicleCar;

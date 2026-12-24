@@ -1,6 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
@@ -11,8 +13,8 @@ namespace FivePRS.Server
     {
         private void RegisterTerminalEvents()
         {
-            EventHandlers[EventNames.ServerSetWallpaper] += new Action<Player, string>(OnSetWallpaper);
-            EventHandlers[EventNames.ServerSaveSettings] += new Action<Player, string>(OnSaveSettings);
+            API.OnNetEvent(EventNames.ServerSetWallpaper, new Action<Player, string>(OnSetWallpaper));
+            API.OnNetEvent(EventNames.ServerSaveSettings, new Action<Player, string>(OnSaveSettings));
         }
 
         private async void OnSetWallpaper([FromSource] Player player, string value)

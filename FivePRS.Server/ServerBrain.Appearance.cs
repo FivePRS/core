@@ -1,6 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Events;
 using FivePRS.Server.Civilian;
 
@@ -12,7 +14,7 @@ namespace FivePRS.Server
 
         private void RegisterAppearanceEvents()
         {
-            EventHandlers[EventNames.ServerAppearanceSave] += new Action<Player, int, string>(OnAppearanceSave);
+            API.OnNetEvent(EventNames.ServerAppearanceSave, new Action<Player, int, string>(OnAppearanceSave));
         }
 
         private void OnAppearanceSave([FromSource] Player player, int characterId, string json) =>

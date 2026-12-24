@@ -23,4 +23,16 @@ namespace FivePRS.Server.Database
 
         Task ApplySchemaAsync(Func<ISqlExecutor, Task> work);
     }
+
+    public interface IFileBackup
+    {
+        bool HasData { get; }
+
+        Task BackupAsync(string path);
+    }
+
+    public interface IDatabaseBackend
+    {
+        IDatabaseProvider Open(string serverDirectory, string dbPath);
+    }
 }

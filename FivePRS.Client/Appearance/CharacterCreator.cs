@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Client.Script;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client.App;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -14,7 +17,7 @@ using Newtonsoft.Json.Serialization;
 
 namespace FivePRS.Client.Appearance
 {
-    public class CharacterCreator : BaseScript
+    public class CharacterCreator : IScript
     {
         private static readonly Logger Log = Logger.For("Creator");
 
@@ -89,10 +92,10 @@ namespace FivePRS.Client.Appearance
             RegisterCallback("creatorSave",   data => _ = SaveAsync());
             RegisterCallback("creatorCancel", data => _ = CancelAsync());
 
-            EventHandlers["onClientResourceStop"] += new Action<string>(name =>
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName() && _open) Teardown();
-            });
+                if (name == Native.GetCurrentResourceName() && _open) Teardown();
+            }));
         }
 
         public static async void Open(int characterId, string characterName, bool allowOnDuty = false, Func<Task>? onClosed = null)
@@ -128,21 +131,21 @@ namespace FivePRS.Client.Appearance
             _focus   = "body";
 
             PreparePed();
-            _camera = API.CreateCam("DEFAULT_SCRIPTED_CAMERA", true);
+            _camera = Native.CreateCam("DEFAULT_SCRIPTED_CAMERA", true);
             PositionCamera();
-            API.RenderScriptCams(true, true, CameraBlendMs, true, true);
-            API.DisplayRadar(false);
-            API.DisplayHud(false);
+            Native.RenderScriptCams(true, true, CameraBlendMs, true, true, 0);
+            Native.DisplayRadar(false);
+            Native.DisplayHud(false);
 
             NuiFocus.Take();
-            _instance.Tick += _instance.HoldFocusAsync;
+            Ticks.Add(_instance.HoldFocusAsync);
             Send("open", new { Name = _characterName, Appearance = _working, Options = BuildOptions() });
         }
 
         private async Task HoldFocusAsync()
         {
             if (_open) NuiFocus.EnsureTaken();
-            await Delay(250);
+            await API.Delay(250);
         }
 
         private static async Task UpdateAsync(IDictionary<string, object> data)
@@ -218,7 +221,7 @@ namespace FivePRS.Client.Appearance
             if (!_open || !NuiData.TryGetInt(data, "delta", out var delta)) return;
 
             _heading = (_heading + delta + 360f) % 360f;
-            API.SetEntityHeading(Game.PlayerPed.Handle, _heading);
+            Native.SetEntityHeading(Game.PlayerPed.Handle, _heading);
         }
 
         private static void SetFocus(string focus)
@@ -248,15 +251,15 @@ namespace FivePRS.Client.Appearance
             var target = _anchor + new Vector3(0f, 0f, height) + _right * (distance * 0.3f);
             var position = _anchor + _forward * distance + new Vector3(0f, 0f, height);
 
-            API.SetCamCoord(_camera, position.X, position.Y, position.Z);
-            API.PointCamAtCoord(_camera, target.X, target.Y, target.Z);
-            API.SetCamFov(_camera, fov);
+            Native.SetCamCoord(_camera, position.X, position.Y, position.Z);
+            Native.PointCamAtCoord(_camera, target.X, target.Y, target.Z);
+            Native.SetCamFov(_camera, fov);
         }
 
         private static async Task SaveAsync()
         {
             while (_open && (_busy || _pendingJson is not null))
-                await Delay(0);
+                await API.Delay(0);
 
             if (!_open) return;
 
@@ -277,7 +280,7 @@ namespace FivePRS.Client.Appearance
         {
             _pendingJson = null;
             while (_open && _busy)
-                await Delay(0);
+                await API.Delay(0);
 
             if (!_open) return;
 
@@ -301,17 +304,17 @@ namespace FivePRS.Client.Appearance
         private static void Teardown()
         {
             _open = false;
-            if (_instance is not null) _instance.Tick -= _instance.HoldFocusAsync;
+            if (_instance is not null) Ticks.Remove(_instance.HoldFocusAsync);
 
-            API.RenderScriptCams(false, true, CameraBlendMs, true, true);
-            if (_camera != 0) API.DestroyCam(_camera, false);
+            Native.RenderScriptCams(false, true, CameraBlendMs, true, true, 0);
+            if (_camera != 0) Native.DestroyCam(_camera, false);
             _camera = 0;
 
             var ped = Game.PlayerPed.Handle;
-            API.FreezeEntityPosition(ped, false);
-            API.SetEntityInvincible(ped, false);
-            API.DisplayRadar(true);
-            API.DisplayHud(true);
+            Native.FreezeEntityPosition(ped, false);
+            Native.SetEntityInvincible(ped, false, false);
+            Native.DisplayRadar(true);
+            Native.DisplayHud(true);
 
             NuiFocus.Release();
             Send("close", null);
@@ -320,27 +323,27 @@ namespace FivePRS.Client.Appearance
         private static void PreparePed()
         {
             var ped = Game.PlayerPed.Handle;
-            API.ClearPedTasksImmediately(ped);
-            API.SetEntityHeading(ped, _heading);
-            API.FreezeEntityPosition(ped, true);
-            API.SetEntityInvincible(ped, true);
+            Native.ClearPedTasksImmediately(ped);
+            Native.SetEntityHeading(ped, _heading);
+            Native.FreezeEntityPosition(ped, true);
+            Native.SetEntityInvincible(ped, true, false);
         }
 
         private static void SnapshotPed()
         {
             var ped = Game.PlayerPed.Handle;
-            _originalModel = API.GetEntityModel(ped);
+            _originalModel = (int)Native.GetEntityModel(ped);
             _originalComponents = Enumerable.Range(0, AppearanceRules.ComponentCount)
-                .Select(slot => new ClothingItem { Slot = slot, Drawable = API.GetPedDrawableVariation(ped, slot), Texture = API.GetPedTextureVariation(ped, slot) })
+                .Select(slot => new ClothingItem { Slot = slot, Drawable = Native.GetPedDrawableVariation(ped, slot), Texture = Native.GetPedTextureVariation(ped, slot) })
                 .ToList();
             _originalProps = AppearanceRules.PropSlots
-                .Select(slot => new ClothingItem { Slot = slot, Drawable = API.GetPedPropIndex(ped, slot), Texture = API.GetPedPropTextureIndex(ped, slot) })
+                .Select(slot => new ClothingItem { Slot = slot, Drawable = Native.GetPedPropIndex(ped, slot, false), Texture = Native.GetPedPropTextureIndex(ped, slot) })
                 .ToList();
         }
 
         private static async Task RestoreSnapshotAsync()
         {
-            if (API.GetEntityModel(Game.PlayerPed.Handle) != _originalModel)
+            if (Native.GetEntityModel(Game.PlayerPed.Handle) != _originalModel)
             {
                 var model = new Model(_originalModel);
                 if (await Game.Player.ChangeModel(model)) model.MarkAsNoLongerNeeded();
@@ -348,11 +351,11 @@ namespace FivePRS.Client.Appearance
 
             var ped = Game.PlayerPed.Handle;
             foreach (var item in _originalComponents)
-                API.SetPedComponentVariation(ped, item.Slot, item.Drawable, item.Texture, 0);
+                Native.SetPedComponentVariation(ped, item.Slot, item.Drawable, item.Texture, 0);
             foreach (var prop in _originalProps)
             {
-                if (prop.Drawable < 0) API.ClearPedProp(ped, prop.Slot);
-                else API.SetPedPropIndex(ped, prop.Slot, prop.Drawable, prop.Texture, true);
+                if (prop.Drawable < 0) Native.ClearPedProp(ped, prop.Slot, false);
+                else Native.SetPedPropIndex(ped, prop.Slot, prop.Drawable, prop.Texture, true, false);
             }
         }
 
@@ -377,24 +380,24 @@ namespace FivePRS.Client.Appearance
                 {
                     Index     = index,
                     Name      = name,
-                    Count     = API.GetPedHeadOverlayNum(index),
+                    Count     = Native.GetPedHeadOverlayNum(index),
                     ColorType = AppearanceManager.OverlayColorType(index),
                 }),
-                HairColors = Math.Max(1, API.GetNumHairColors()),
+                HairColors = Math.Max(1, Native.GetNumHairColors()),
                 EyeColors  = AppearanceRules.MaxEyeColor + 1,
                 Components = Enumerable.Range(0, AppearanceRules.ComponentCount).Select(slot => new
                 {
                     Slot      = slot,
                     Name      = ComponentNames[slot],
-                    Drawables = API.GetNumberOfPedDrawableVariations(ped, slot),
-                    Textures  = API.GetNumberOfPedTextureVariations(ped, slot, API.GetPedDrawableVariation(ped, slot)),
+                    Drawables = Native.GetNumberOfPedDrawableVariations(ped, slot),
+                    Textures  = Native.GetNumberOfPedTextureVariations(ped, slot, Native.GetPedDrawableVariation(ped, slot)),
                 }),
                 Props = AppearanceRules.PropSlots.Select(slot => new
                 {
                     Slot      = slot,
                     Name      = PropNames[slot],
-                    Drawables = API.GetNumberOfPedPropDrawableVariations(ped, slot),
-                    Textures  = API.GetPedPropIndex(ped, slot) < 0 ? 0 : API.GetNumberOfPedPropTextureVariations(ped, slot, API.GetPedPropIndex(ped, slot)),
+                    Drawables = Native.GetNumberOfPedPropDrawableVariations(ped, slot),
+                    Textures  = Native.GetPedPropIndex(ped, slot, false) < 0 ? 0 : Native.GetNumberOfPedPropTextureVariations(ped, slot, Native.GetPedPropIndex(ped, slot, false)),
                 }),
             };
         }
@@ -403,16 +406,16 @@ namespace FivePRS.Client.Appearance
             JsonConvert.DeserializeObject<CharacterAppearance>(JsonConvert.SerializeObject(appearance))!;
 
         private static void Send(string type, object? payload) =>
-            API.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "creator", type, payload }, JsonSettings));
+            Native.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "creator", type, payload }, JsonSettings));
 
         private void RegisterCallback(string name, Action<IDictionary<string, object>> handler)
         {
-            API.RegisterNuiCallbackType(name);
-            EventHandlers[$"__cfx_nui:{name}"] += new Action<IDictionary<string, object>, CallbackDelegate>((data, callback) =>
+            Native.RegisterNuiCallbackType(name);
+            API.OnNuiEvent(name, new Action<IDictionary<string, object>, NuiCallback>((data, callback) =>
             {
                 try
                 {
-                    handler(data);
+                    handler(NuiPayload.Map(data));
                 }
                 catch (Exception ex)
                 {
@@ -420,7 +423,7 @@ namespace FivePRS.Client.Appearance
                 }
 
                 callback("ok");
-            });
+            }));
         }
     }
 }

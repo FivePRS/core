@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Core.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
@@ -32,7 +32,7 @@ namespace FivePRS.Client.Menu
         public List<MenuItem> Items { get; set; } = new();
     }
 
-    public class CompactMenu : BaseScript
+    public class CompactMenu : IScript
     {
         private static readonly Logger Log = Logger.For("Menu");
 
@@ -68,12 +68,12 @@ namespace FivePRS.Client.Menu
 
         public CompactMenu()
         {
-            EventHandlers["onClientResourceStop"] += new Action<string>(name =>
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName()) Close();
-            });
+                if (name == Native.GetCurrentResourceName()) Close();
+            }));
 
-            Tick += OnTick;
+            Ticks.Add(OnTick);
         }
 
         public static void Open(Func<MenuPage> root, Func<bool>? keepOpen = null, string? icon = null)
@@ -132,7 +132,7 @@ namespace FivePRS.Client.Menu
         {
             if (_page is null)
             {
-                await Delay(250);
+                await API.Delay(250);
                 return;
             }
 
@@ -143,7 +143,7 @@ namespace FivePRS.Client.Menu
             }
 
             foreach (var control in BlockedControls)
-                API.DisableControlAction(0, control, true);
+                Native.DisableControlAction(0, control, true);
 
             if (_busy) return;
 
@@ -234,11 +234,11 @@ namespace FivePRS.Client.Menu
 
         private static int Clamp(int index, int count) => count == 0 ? 0 : Math.Max(0, Math.Min(index, count - 1));
 
-        private static bool Pressed(int control) => API.IsDisabledControlJustPressed(0, control);
+        private static bool Pressed(int control) => Native.IsDisabledControlJustPressed(0, control);
 
-        private static void PlaySound(string name) => API.PlaySoundFrontend(-1, name, SoundSet, true);
+        private static void PlaySound(string name) => Native.PlaySoundFrontend(-1, name, SoundSet, true);
 
         private static void Send(string type, object? payload) =>
-            API.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "menu", type, payload }, JsonSettings));
+            Native.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "menu", type, payload }, JsonSettings));
     }
 }

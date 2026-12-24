@@ -1,0 +1,13 @@
+<Project>
+
+  <Target Name="FivePRSDropRuntimeProvidedAssemblies" AfterTargets="ResolvePackageAssets" Condition="'$(FivePRSScript)' == 'true'">
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+                             Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'CitizenFX.Base'
+                                     or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'MessagePack'
+                                     or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'MessagePack.Annotations'
+                                     or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Microsoft.NET.StringTools'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

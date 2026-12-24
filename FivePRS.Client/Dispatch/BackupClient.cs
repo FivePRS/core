@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Menu;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -19,7 +21,7 @@ namespace FivePRS.Client.Dispatch
         Players,
     }
 
-    public class BackupClient : BaseScript
+    public class BackupClient : IScript
     {
         private const int TickMs            = 500;
         private const int NoUnitsWaitMs     = 5_000;
@@ -52,18 +54,18 @@ namespace FivePRS.Client.Dispatch
 
         public BackupClient()
         {
-            EventHandlers[EventNames.ClientBackupRequested] += new Action<string, string, int, float, float, float>(OnBackupRequested);
-            EventHandlers[EventNames.LocalDutyChanged]      += new Action<bool, int>((onDuty, _) => { if (!onDuty) Reset(false); });
-            EventHandlers["onClientResourceStop"]           += new Action<string>(name =>
+            API.OnNetEvent(EventNames.ClientBackupRequested, new Action<string, string, int, float, float, float>(OnBackupRequested));
+            API.OnEvent(EventNames.LocalDutyChanged, new Action<bool, int>((onDuty, _) => { if (!onDuty) Reset(false); }));
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName()) Reset(true);
-            });
+                if (name == Native.GetCurrentResourceName()) Reset(true);
+            }));
 
-            API.RegisterCommand("backup", new Action<int, List<object>, string>((_, args, __) => OnCommand(args)), false);
-            API.RegisterCommand(KeyCommands.Backup, new Action<int, List<object>, string>((_, __, ___) => Toggle()), false);
-            API.RegisterKeyMapping(KeyCommands.Backup, "FivePRS: Request or cancel backup (Code 3)", "keyboard", "");
+            CommandRegistry.Register("backup", new Action<int, List<object>, string>((_, args, __) => OnCommand(args)), false);
+            CommandRegistry.Register(KeyCommands.Backup, new Action<int, List<object>, string>((_, __, ___) => Toggle()), false);
+            KeyMappings.Register(KeyCommands.Backup, "FivePRS: Request or cancel backup (Code 3)", "");
 
-            Tick += OnTickAsync;
+            Ticks.Add(OnTickAsync);
         }
 
         public static bool IsActive => _npcOnly || _npc is not null || OwnRequest() is not null;
@@ -111,7 +113,7 @@ namespace FivePRS.Client.Dispatch
             }
 
             _npcOnly     = false;
-            _requestedAt = API.GetGameTimer();
+            _requestedAt = Native.GetGameTimer();
             ClientEvents.TriggerServer(EventNames.ServerRequestBackup, _code);
         }
 
@@ -227,9 +229,9 @@ namespace FivePRS.Client.Dispatch
 
         private async Task OnTickAsync()
         {
-            await Delay(TickMs);
+            await API.Delay(TickMs);
 
-            var now    = API.GetGameTimer();
+            var now    = Native.GetGameTimer();
             var player = Game.PlayerPed;
 
             ExpireAlerts(now);
@@ -334,8 +336,8 @@ namespace FivePRS.Client.Dispatch
             blip.Color      = code == 3 ? BlipColor.Red : BlipColor.Yellow;
             blip.IsFlashing = true;
             blip.Name       = $"Backup · {callsign} · #{callId}";
-            Alerts.Add(new AlertBlip(callId, blip, API.GetGameTimer() + AlertBlipMs));
-            API.PlaySoundFrontend(-1, "TIMER_STOP", "HUD_MINI_GAME_SOUNDSET", true);
+            Alerts.Add(new AlertBlip(callId, blip, Native.GetGameTimer() + AlertBlipMs));
+            Native.PlaySoundFrontend(-1, "TIMER_STOP", "HUD_MINI_GAME_SOUNDSET", true);
         }
 
         private static void ExpireAlerts(int now)

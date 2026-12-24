@@ -1,10 +1,11 @@
 using System;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
 using FivePRS.Client.Callouts;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Tasks;
 using FivePRS.Core.Logging;
 using FivePRS.Core.Models;
@@ -108,7 +109,7 @@ namespace FivePRS.Police.Callouts
                 return;
             }
 
-            API.SetVehicleNumberPlateText(_suspectVehicle.Handle, _plate);
+            Native.SetVehicleNumberPlateText(_suspectVehicle.Handle, _plate);
 
             var pedModel = new Model(_driverModel);
             if (!await pedModel.Request(7_000))
@@ -128,11 +129,11 @@ namespace FivePRS.Police.Callouts
                 return;
             }
 
-            API.TaskWarpPedIntoVehicle(_driver.Handle, _suspectVehicle.Handle, (int)VehicleSeat.Driver);
+            Native.TaskWarpPedIntoVehicle(_driver.Handle, _suspectVehicle.Handle, (int)VehicleSeat.Driver);
             _driver.BlockPermanentEvents = true;
             _driver.IsInvincible         = false;
 
-            API.TaskVehicleDriveWander(_driver.Handle, _suspectVehicle.Handle, 15f, NormalDrivingStyle);
+            Native.TaskVehicleDriveWander(_driver.Handle, _suspectVehicle.Handle, 15f, NormalDrivingStyle);
 
             var vehBlip        = TrackBlip(_suspectVehicle.AttachBlip());
             vehBlip.Sprite     = BlipSprite.PersonalVehicleCar;
@@ -196,7 +197,7 @@ namespace FivePRS.Police.Callouts
 
                 if (!stopping && distToPlayer < PullOverDistM && IsPlayerSirenOn())
                 {
-                    API.TaskVehicleTempAction(_driver.Handle, _suspectVehicle.Handle, BrakeUntilTimeEnds, 30_000);
+                    Native.TaskVehicleTempAction(_driver.Handle, _suspectVehicle.Handle, BrakeUntilTimeEnds, 30_000);
                     stopping = true;
                 }
 
@@ -218,7 +219,7 @@ namespace FivePRS.Police.Callouts
         private static bool IsPlayerSirenOn()
         {
             var vehicle = Game.PlayerPed.CurrentVehicle;
-            return vehicle is not null && vehicle.Exists() && API.IsVehicleSirenOn(vehicle.Handle);
+            return vehicle is not null && vehicle.Exists() && Native.IsVehicleSirenOn(vehicle.Handle);
         }
 
         private async Task<bool> WaitForPlayerApproachAsync(CancellationToken ct)
@@ -277,7 +278,7 @@ namespace FivePRS.Police.Callouts
             ClientBrain.ShowNotification("~g~Driver cooperating~w~ | Issue a verbal warning.");
             await Timing.WaitAsync(5_000, ct);
 
-            API.TaskVehicleDriveWander(_driver.Handle, _suspectVehicle.Handle, 15f, NormalDrivingStyle);
+            Native.TaskVehicleDriveWander(_driver.Handle, _suspectVehicle.Handle, 15f, NormalDrivingStyle);
 
             ClientBrain.ShowNotification("~g~Traffic stop complete~w~ | Driver released with a warning.");
             CalloutCompleted();
@@ -289,9 +290,9 @@ namespace FivePRS.Police.Callouts
 
             await Timing.WaitAsync(800, ct);
 
-            API.SetDriverAggressiveness(_driver.Handle, 1.0f);
-            API.SetDriverAbility(_driver.Handle, 1.0f);
-            API.TaskVehicleDriveWander(_driver.Handle, _suspectVehicle.Handle, 35f, RecklessDrivingStyle);
+            Native.SetDriverAggressiveness(_driver.Handle, 1.0f);
+            Native.SetDriverAbility(_driver.Handle, 1.0f);
+            Native.TaskVehicleDriveWander(_driver.Handle, _suspectVehicle.Handle, 35f, RecklessDrivingStyle);
 
             foreach (var b in _suspectVehicle.AttachedBlips)
             {
@@ -356,8 +357,8 @@ namespace FivePRS.Police.Callouts
 
                 if (_suspectVehicle.Speed < 0.5f && distToPlayer < ForceStopDistM)
                 {
-                    bool driverIn = API.GetPedInVehicleSeat(
-                        _suspectVehicle.Handle, (int)VehicleSeat.Driver) == _driver.Handle;
+                    bool driverIn = Native.GetPedInVehicleSeat(
+                        _suspectVehicle.Handle, (int)VehicleSeat.Driver, false) == _driver.Handle;
 
                     if (driverIn)
                     {

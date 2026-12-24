@@ -1,11 +1,13 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Agency;
 using FivePRS.Client.App;
-using FivePRS.Client.Arrest;
 using FivePRS.Client.Appearance;
+using FivePRS.Client.Arrest;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Loadout;
 using FivePRS.Client.Menu;
 using FivePRS.Core.Config;
@@ -32,7 +34,7 @@ namespace FivePRS.Client.Stations
             if (!CanUse(station))
             {
                 if (point == StationPoint.Duty)
-                    BaseScript.TriggerEvent(EventNames.LocalOpenMenu, "duty");
+                    API.EmitLocal(EventNames.LocalOpenMenu, "duty");
                 else
                     Notify(station.Name, "Go on duty with this station's department to use it.");
                 return;
@@ -88,7 +90,7 @@ namespace FivePRS.Client.Stations
                 Select = () =>
                 {
                     CompactMenu.Close();
-                    BaseScript.TriggerEvent(EventNames.LocalOpenMenu, "duty");
+                    API.EmitLocal(EventNames.LocalOpenMenu, "duty");
                     return Done;
                 },
             });

@@ -7,27 +7,30 @@ namespace FivePRS.Server.Logging
     internal sealed class FileLogSink : ILogSink
     {
         private const int KeepDays = 14;
-        private const string Pattern = "fiveprs-*.log";
+        private const int PruneDays = 366;
 
         private readonly object _gate = new();
         private readonly string _directory;
+        private readonly Action<string>? _onFailure;
         private bool _failed;
 
-        public FileLogSink(string directory)
+        public FileLogSink(string directory, Action<string>? onFailure = null)
         {
             _directory = directory;
+            _onFailure = onFailure;
         }
 
         public void Prune()
         {
             if (!Directory.Exists(_directory)) return;
 
-            var cutoff = DateTime.Now.AddDays(-KeepDays);
-            foreach (var file in Directory.GetFiles(_directory, Pattern))
+            var newest = DateTime.Now.Date.AddDays(-KeepDays - 1);
+            for (var day = 0; day < PruneDays; day++)
             {
+                var file = LogPath(newest.AddDays(-day));
                 try
                 {
-                    if (File.GetLastWriteTime(file) < cutoff) File.Delete(file);
+                    if (File.Exists(file)) File.Delete(file);
                 }
                 catch (IOException)
                 {
@@ -51,14 +54,17 @@ namespace FivePRS.Server.Logging
                 try
                 {
                     Directory.CreateDirectory(_directory);
-                    File.AppendAllText(Path.Combine(_directory, $"fiveprs-{entry.Time:yyyy-MM-dd}.log"), text);
+                    File.AppendAllText(LogPath(entry.Time), text);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     _failed = true;
+                    _onFailure?.Invoke($"Log files can't be written to {_directory} ({ex.GetType().Name}: {ex.Message}). Logging continues in the console only.");
                 }
             }
         }
+
+        private string LogPath(DateTime date) => Path.Combine(_directory, $"fiveprs-{date:yyyy-MM-dd}.log");
 
         private static string Label(LogLevel level) => level switch
         {

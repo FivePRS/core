@@ -1,8 +1,9 @@
 using System;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client;
+using FivePRS.Client.Gta;
 
 namespace FivePRS.EMS
 {
@@ -17,10 +18,10 @@ namespace FivePRS.EMS
             var medic = Game.PlayerPed;
             await Animations.PlayAsync(medic, MedicDict, MedicClip);
 
-            var started = API.GetGameTimer();
+            var started = Native.GetGameTimer();
             try
             {
-                while (API.GetGameTimer() - started < durationMs)
+                while (Native.GetGameTimer() - started < durationMs)
                 {
                     var position = patientPosition();
                     if (position is null || Vector3.Distance(medic.Position, position.Value) > AbortRange)
@@ -29,8 +30,8 @@ namespace FivePRS.EMS
                         return false;
                     }
 
-                    ClientBrain.ShowHelp($"{label}… ~g~{(API.GetGameTimer() - started) * 100 / durationMs}%", 300);
-                    await BaseScript.Delay(250);
+                    ClientBrain.ShowHelp($"{label}… ~g~{(Native.GetGameTimer() - started) * 100 / durationMs}%", 300);
+                    await API.Delay(250);
                 }
 
                 return true;
@@ -46,9 +47,9 @@ namespace FivePRS.EMS
     {
         public static async Task PlayAsync(Ped ped, string dict, string clip)
         {
-            API.RequestAnimDict(dict);
-            for (var i = 0; i < 100 && !API.HasAnimDictLoaded(dict); i++)
-                await BaseScript.Delay(50);
+            Native.RequestAnimDict(dict);
+            for (var i = 0; i < 100 && !Native.HasAnimDictLoaded(dict); i++)
+                await API.Delay(50);
 
             if (ped.Exists())
                 await ped.Task.PlayAnimation(dict, clip, 8f, -8f, -1, AnimationFlags.Loop, 0f);

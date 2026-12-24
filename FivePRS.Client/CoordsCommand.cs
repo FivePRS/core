@@ -2,14 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Logging;
 using Newtonsoft.Json;
 
 namespace FivePRS.Client
 {
-    public class CoordsCommand : BaseScript
+    public class CoordsCommand : IScript
     {
         private static readonly Logger Log = Logger.For("Coords");
 
@@ -17,7 +18,7 @@ namespace FivePRS.Client
 
         public CoordsCommand()
         {
-            API.RegisterCommand("fprs_coords", new Action<int, List<object>, string>((_, args, __) => OnCommand(args)), false);
+            CommandRegistry.Register("fprs_coords", new Action<int, List<object>, string>((_, args, __) => OnCommand(args)), false);
         }
 
         private static void OnCommand(List<object> args)
@@ -64,7 +65,7 @@ namespace FivePRS.Client
             }
 
             Log.Info($"{label}: {text}");
-            API.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "clipboard", type = "copy", payload = text }));
+            Native.SendNuiMessage(JsonConvert.SerializeObject(new { screen = "clipboard", type = "copy", payload = text }));
             ClientBrain.ShowNotification($"~b~{label}~w~ copied to clipboard~n~{x}, {y}, {z}~n~Heading {h}", "Coordinates");
         }
 

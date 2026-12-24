@@ -1,11 +1,11 @@
 ﻿using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Core.Events;
 
 namespace FivePRS.Client.Arrest
 {
-    public class ArrestTick : BaseScript
+    public class ArrestTick : IScript
     {
         private const int AnimCheckIntervalMs = 1_000;
 
@@ -20,18 +20,18 @@ namespace FivePRS.Client.Arrest
 
         public ArrestTick()
         {
-            Tick += OnTickAsync;
-            EventHandlers[EventNames.LocalDutyChanged] += new System.Action<bool, int>((onDuty, _) =>
+            Ticks.Add(OnTickAsync);
+            API.OnEvent(EventNames.LocalDutyChanged, new System.Action<bool, int>((onDuty, _) =>
             {
                 if (!onDuty && ArrestManager.HasCustody) ArrestManager.Uncuff();
-            });
+            }));
         }
 
         private async Task OnTickAsync()
         {
             if (ArrestManager.CuffedPed is null)
             {
-                await Delay(1_000);
+                await API.Delay(1_000);
                 return;
             }
 
@@ -40,13 +40,13 @@ namespace FivePRS.Client.Arrest
             if (!suspect.Exists() || suspect.IsDead)
             {
                 ArrestManager.ClearCuffedState();
-                await Delay(500);
+                await API.Delay(500);
                 return;
             }
 
             if (ArrestManager.IsEscorted)
             {
-                await Delay(500);
+                await API.Delay(500);
                 return;
             }
 
@@ -55,7 +55,7 @@ namespace FivePRS.Client.Arrest
             {
                 _animTickCounter = 0;
 
-                bool isPlayingCuffAnim = API.IsEntityPlayingAnim(
+                bool isPlayingCuffAnim = Native.IsEntityPlayingAnim(
                     suspect.Handle,
                     "mp_arresting",
                     "idle",
@@ -72,11 +72,11 @@ namespace FivePRS.Client.Arrest
             {
                 _followTickCounter = 0;
 
-                if (API.GetScriptTaskStatus(suspect.Handle, FollowTaskHash) == TaskFinished)
+                if (Native.GetScriptTaskStatus(suspect.Handle, FollowTaskHash) == TaskFinished)
                     ArrestManager.StartFollowTask(suspect);
             }
 
-            await Delay(50);
+            await API.Delay(50);
         }
     }
 }

@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 
 namespace FivePRS.Client.Dispatch
@@ -54,7 +55,7 @@ namespace FivePRS.Client.Dispatch
             _blip.Color  = BlipColor.Blue;
             _blip.Name   = "Backup unit";
 
-            API.SetVehicleSiren(vehicle.Handle, code3);
+            Native.SetVehicleSiren(vehicle.Handle, code3);
             DriveTo(target);
         }
 
@@ -82,19 +83,19 @@ namespace FivePRS.Client.Dispatch
                 return null;
             }
 
-            API.SetVehicleEngineOn(vehicle.Handle, true, true, false);
+            Native.SetVehicleEngineOn(vehicle.Handle, true, true, false);
 
             var crew  = new List<Ped>();
             var seats = Math.Max(1, Math.Min(settings.NpcCrew, 2));
             for (var seat = -1; seat < seats - 1; seat++)
             {
-                var handle = API.CreatePedInsideVehicle(vehicle.Handle, CopPedType, (uint)pedModel.Hash, seat, true, false);
+                var handle = Native.CreatePedInsideVehicle(vehicle.Handle, CopPedType, (uint)pedModel.Hash, seat, true, false);
                 if (handle == 0) continue;
 
                 var ped = new Ped(handle);
-                API.SetPedRelationshipGroupHash(handle, (uint)API.GetHashKey("COP"));
-                API.GiveWeaponToPed(handle, (uint)API.GetHashKey("WEAPON_PISTOL"), 250, false, false);
-                API.SetPedKeepTask(handle, true);
+                Native.SetPedRelationshipGroupHash(handle, (uint)Native.GetHashKey("COP"));
+                Native.GiveWeaponToPed(handle, (uint)Native.GetHashKey("WEAPON_PISTOL"), 250, false, false);
+                Native.SetPedKeepTask(handle, true);
                 ped.BlockPermanentEvents = true;
                 crew.Add(ped);
             }
@@ -138,16 +139,16 @@ namespace FivePRS.Client.Dispatch
             if (Released || _stage == Stage.Leaving) return;
 
             _stage        = Stage.Leaving;
-            _leavingSince = API.GetGameTimer();
-            API.SetVehicleSiren(_vehicle.Handle, false);
+            _leavingSince = Native.GetGameTimer();
+            Native.SetVehicleSiren(_vehicle.Handle, false);
 
             for (var i = 0; i < _crew.Count; i++)
             {
                 var ped = _crew[i];
-                if (!ped.Exists() || ped.IsDead || API.IsPedInVehicle(ped.Handle, _vehicle.Handle, false)) continue;
+                if (!ped.Exists() || ped.IsDead || Native.IsPedInVehicle(ped.Handle, _vehicle.Handle, false)) continue;
 
                 ped.BlockPermanentEvents = true;
-                API.TaskEnterVehicle(ped.Handle, _vehicle.Handle, LeaveTimeoutMs, i == 0 ? -1 : i - 1, 1.5f, 1, 0);
+                Native.TaskEnterVehicle(ped.Handle, _vehicle.Handle, LeaveTimeoutMs, i == 0 ? -1 : i - 1, 1.5f, 1, null!);
             }
         }
 
@@ -162,7 +163,7 @@ namespace FivePRS.Client.Dispatch
         private void UpdateDriving(Ped player)
         {
             var driver = _crew[0];
-            if (!driver.Exists() || driver.IsDead || !API.IsPedInVehicle(driver.Handle, _vehicle.Handle, false))
+            if (!driver.Exists() || driver.IsDead || !Native.IsPedInVehicle(driver.Handle, _vehicle.Handle, false))
             {
                 ArriveOnScene();
                 return;
@@ -182,8 +183,8 @@ namespace FivePRS.Client.Dispatch
             foreach (var ped in _crew.Where(ped => ped.Exists() && !ped.IsDead))
             {
                 ped.BlockPermanentEvents = false;
-                if (API.IsPedInVehicle(ped.Handle, _vehicle.Handle, false))
-                    API.TaskLeaveVehicle(ped.Handle, _vehicle.Handle, 0);
+                if (Native.IsPedInVehicle(ped.Handle, _vehicle.Handle, false))
+                    Native.TaskLeaveVehicle(ped.Handle, _vehicle.Handle, 0);
             }
         }
 
@@ -191,17 +192,17 @@ namespace FivePRS.Client.Dispatch
         {
             foreach (var ped in _crew.Where(ped => ped.Exists() && !ped.IsDead))
             {
-                if (API.IsPedInAnyVehicle(ped.Handle, false) || API.IsPedInCombat(ped.Handle, 0)) continue;
+                if (Native.IsPedInAnyVehicle(ped.Handle, false) || Native.IsPedInCombat(ped.Handle, 0)) continue;
 
                 var distance = Vector3.Distance(ped.Position, player.Position);
                 if (distance > FollowDistance && !_following.Contains(ped.Handle))
                 {
-                    API.TaskGoToEntity(ped.Handle, player.Handle, -1, StandDistance, 2f, 0f, 0);
+                    Native.TaskGoToEntity(ped.Handle, player.Handle, -1, StandDistance, 2f, 0f, 0);
                     _following.Add(ped.Handle);
                 }
                 else if (distance <= StandDistance + 1f && _following.Remove(ped.Handle))
                 {
-                    API.TaskTurnPedToFaceEntity(ped.Handle, player.Handle, -1);
+                    Native.TaskTurnPedToFaceEntity(ped.Handle, player.Handle, -1);
                 }
             }
         }
@@ -209,12 +210,12 @@ namespace FivePRS.Client.Dispatch
         private void UpdateLeaving()
         {
             var aboard = _crew.Where(ped => ped.Exists() && !ped.IsDead)
-                .All(ped => API.IsPedInVehicle(ped.Handle, _vehicle.Handle, false));
-            if (!aboard && API.GetGameTimer() - _leavingSince < LeaveTimeoutMs) return;
+                .All(ped => Native.IsPedInVehicle(ped.Handle, _vehicle.Handle, false));
+            if (!aboard && Native.GetGameTimer() - _leavingSince < LeaveTimeoutMs) return;
 
-            var driver = _crew.FirstOrDefault(ped => ped.Exists() && !ped.IsDead && API.GetPedInVehicleSeat(_vehicle.Handle, -1) == ped.Handle);
+            var driver = _crew.FirstOrDefault(ped => ped.Exists() && !ped.IsDead && Native.GetPedInVehicleSeat(_vehicle.Handle, -1, false) == ped.Handle);
             if (driver is not null)
-                API.TaskVehicleDriveWander(driver.Handle, _vehicle.Handle, 15f, DrivingStyle);
+                Native.TaskVehicleDriveWander(driver.Handle, _vehicle.Handle, 15f, DrivingStyle);
 
             Release();
         }
@@ -225,7 +226,7 @@ namespace FivePRS.Client.Dispatch
             var driver = _crew[0];
             if (!driver.Exists()) return;
 
-            API.TaskVehicleDriveToCoordLongrange(driver.Handle, _vehicle.Handle, target.X, target.Y, target.Z,
+            Native.TaskVehicleDriveToCoordLongrange(driver.Handle, _vehicle.Handle, target.X, target.Y, target.Z,
                 _code3 ? 30f : 17f, DrivingStyle, ArriveDistance - 10f);
         }
 
@@ -247,7 +248,7 @@ namespace FivePRS.Client.Dispatch
 
                 var node    = Vector3.Zero;
                 var heading = 0f;
-                if (!API.GetClosestVehicleNodeWithHeading(probe.X, probe.Y, probe.Z, ref node, ref heading, 1, 3f, 0)) continue;
+                if (!Native.GetClosestVehicleNodeWithHeading(probe.X, probe.Y, probe.Z, out node, out heading, 1, 3f, 0)) continue;
                 if (Vector3.Distance(node, target) < MinSpawnDistance) continue;
 
                 return new SpawnPoint(node, heading);

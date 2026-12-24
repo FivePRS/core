@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Arrest;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Tasks;
 using FivePRS.Core.Config;
 using FivePRS.Core.Jurisdiction;
@@ -120,7 +121,7 @@ namespace FivePRS.Client.Callouts
             if (target is null || !target.Exists()) return false;
 
             var distance = Vector3.Distance(Game.PlayerPed.Position, target.Position);
-            return distance <= range && API.HasEntityClearLosToEntity(Game.PlayerPed.Handle, target.Handle, 17);
+            return distance <= range && Native.HasEntityClearLosToEntity(Game.PlayerPed.Handle, target.Handle, 17);
         }
 
         protected static async Task<bool> WaitUntilWitnessedAsync(Entity target, CancellationToken ct,
@@ -171,8 +172,8 @@ namespace FivePRS.Client.Callouts
             const int PollMs = 400;
 
             suspect.BlockPermanentEvents = true;
-            API.SetPedFleeAttributes(suspect.Handle, 0, false);
-            API.SetPedCombatAttributes(suspect.Handle, 17, true);
+            Native.SetPedFleeAttributes(suspect.Handle, 0, false);
+            Native.SetPedCombatAttributes(suspect.Handle, 17, true);
             await TaskManager.AssignTaskAsync(suspect, PedTaskType.FleeFromPlayer);
 
             ClientBrain.ShowNotification("~r~Suspect fleeing on foot~w~ | Pursue and arrest!");
@@ -242,11 +243,11 @@ namespace FivePRS.Client.Callouts
                         if (entity is Ped released && !released.IsDead)
                         {
                             released.BlockPermanentEvents = false;
-                            if (!released.IsInVehicle()) API.ClearPedTasks(released.Handle);
+                            if (!released.IsInVehicle()) Native.ClearPedTasks(released.Handle);
                         }
 
                         var handle = entity.Handle;
-                        API.SetEntityAsNoLongerNeeded(ref handle);
+                        Native.SetEntityAsNoLongerNeeded(ref handle);
                     }
                     else
                     {

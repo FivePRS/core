@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Core.Events;
 using FivePRS.Core.Logging;
 using Newtonsoft.Json;
@@ -10,7 +10,7 @@ using Newtonsoft.Json.Serialization;
 
 namespace FivePRS.Client.Terminal
 {
-    public class TerminalApps : BaseScript
+    public class TerminalApps : IScript
     {
         private static readonly Logger Log = Logger.For("Terminal");
 
@@ -28,20 +28,20 @@ namespace FivePRS.Client.Terminal
 
         public TerminalApps()
         {
-            Exports.Add("registerApp", new Action<IDictionary<string, object>>(RegisterFromResource));
-            Exports.Add("unregisterApp", new Action<string>(id => Remove(Find(id, API.GetInvokingResource()))));
-            Exports.Add("setAppAvailable", new Action<string, bool>((id, available) => Update(id, app => app.Available = available)));
-            Exports.Add("setAppBadge", new Action<string, string>((id, badge) => Update(id, app => app.Badge = string.IsNullOrEmpty(badge) ? null : badge)));
-            Exports.Add("setAppView", new Action<string, object>((id, view) => Update(id, app => app.View = ToScreen(view))));
-            Exports.Add("sendAppMessage", new Action<string, string, object>((id, type, payload) =>
+            API.Exports.Local.Set("registerApp", new Action<IDictionary<string, object>>(RegisterFromResource));
+            API.Exports.Local.Set("unregisterApp", new Action<string>(id => Remove(Find(id, Native.GetInvokingResource()))));
+            API.Exports.Local.Set("setAppAvailable", new Action<string, bool>((id, available) => Update(id, app => app.Available = available)));
+            API.Exports.Local.Set("setAppBadge", new Action<string, string>((id, badge) => Update(id, app => app.Badge = string.IsNullOrEmpty(badge) ? null : badge)));
+            API.Exports.Local.Set("setAppView", new Action<string, object>((id, view) => Update(id, app => app.View = ToScreen(view))));
+            API.Exports.Local.Set("sendAppMessage", new Action<string, string, object>((id, type, payload) =>
             {
-                if (Find(id, API.GetInvokingResource()) is not null) SendToApp(id, type, payload);
+                if (Find(id, Native.GetInvokingResource()) is not null) SendToApp(id, type, payload);
             }));
 
-            EventHandlers["onClientResourceStop"] += new Action<string>(resource =>
+            API.OnEvent("onClientResourceStop", new Action<string>(resource =>
             {
                 if (Apps.RemoveAll(app => app.Resource == resource) > 0) NotifyChanged();
-            });
+            }));
         }
 
         internal static void Register(TerminalApp app)
@@ -52,14 +52,14 @@ namespace FivePRS.Client.Terminal
                 return;
             }
 
-            var page = app.Page is null ? null : $"https://cfx-nui-{API.GetCurrentResourceName()}/{app.Page.TrimStart('/')}";
+            var page = app.Page is null ? null : $"https://cfx-nui-{Native.GetCurrentResourceName()}/{app.Page.TrimStart('/')}";
             Apps.Add(new RegisteredApp { Id = app.Id, Instance = app, Page = page });
             NotifyChanged();
         }
 
         private static void RegisterFromResource(IDictionary<string, object> definition)
         {
-            var resource = API.GetInvokingResource();
+            var resource = Native.GetInvokingResource();
             var id       = Text(definition, "id");
 
             if (!IsValidId(id) || Apps.Any(existing => existing.Id == id && existing.Resource != resource))
@@ -86,7 +86,7 @@ namespace FivePRS.Client.Terminal
         public static void NotifyChanged() => Changed?.Invoke();
 
         public static void SendToApp(string id, string type, object? payload) =>
-            API.SendNuiMessage(JsonConvert.SerializeObject(
+            Native.SendNuiMessage(JsonConvert.SerializeObject(
                 new { screen = "app", type = "appMessage", payload = new { App = id, Type = type, Payload = payload } }, JsonSettings));
 
         internal static void SetOpen(string? id)
@@ -117,7 +117,7 @@ namespace FivePRS.Client.Terminal
             if (app.Instance is not null)
                 app.Instance.OnAction(action, data);
             else
-                TriggerEvent(EventNames.PublicAppAction, id, action, data);
+                API.EmitLocal(EventNames.PublicAppAction, id, action, data);
         }
 
         internal static bool IsAvailable(string id)
@@ -156,7 +156,7 @@ namespace FivePRS.Client.Terminal
 
         private static void Update(string id, Action<RegisteredApp> change)
         {
-            var app = Find(id, API.GetInvokingResource());
+            var app = Find(id, Native.GetInvokingResource());
             if (app is null) return;
 
             change(app);

@@ -95,6 +95,6 @@ namespace FivePRS.Server
         }
 
         private static string Resolve(string resourcePath, string relative) =>
-            Path.Combine(resourcePath, relative.Replace('/', Path.DirectorySeparatorChar));
+            Path.Combine(resourcePath, Path.Combine(relative.Split('/')));
     }
 }

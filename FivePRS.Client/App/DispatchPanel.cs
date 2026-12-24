@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using System.Numerics;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Callouts;
 using FivePRS.Client.Dispatch;
+using FivePRS.Client.Gta;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
@@ -46,7 +47,7 @@ namespace FivePRS.Client.App
             var call = DispatchClient.Snapshot.Calls.FirstOrDefault(c => c.Id == callId);
             if (call is null || (call.X == 0f && call.Y == 0f)) return;
 
-            API.SetNewWaypoint(call.X, call.Y);
+            Native.SetNewWaypoint(call.X, call.Y);
             ClientBrain.ShowNotification($"~b~Waypoint set~w~ to call ~y~#{call.Id}~w~.");
         }
 
@@ -73,7 +74,7 @@ namespace FivePRS.Client.App
                 DistanceM = hasLocation
                     ? (int)Vector3.Distance(Game.PlayerPed.Position, new Vector3(offer.LocationX, offer.LocationY, offer.LocationZ))
                     : (int?)null,
-                ExpiresAt = UnixNowMs() + Math.Max(0, CalloutDispatcher.PendingOfferExpiresAt - API.GetGameTimer()),
+                ExpiresAt = UnixNowMs() + Math.Max(0, CalloutDispatcher.PendingOfferExpiresAt - Native.GetGameTimer()),
                 WindowMs  = ConfigManager.Settings.AcceptWindowSeconds * 1000,
             };
         }

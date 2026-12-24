@@ -47,21 +47,22 @@ Copy-Item -Recurse "$Root\scripts" "$DistDir\scripts"
 # file stops the build so every dependency change is a deliberate decision.
 $ClientFiles = @(
     "FivePRS.Client.net.dll", "FivePRS.Police.net.dll", "FivePRS.Fire.net.dll", "FivePRS.EMS.net.dll",
-    "FivePRS.Core.dll", "Newtonsoft.Json.dll"
+    "FivePRS.Core.dll", "Newtonsoft.Json.dll",
+    "CitizenFX.FiveM.Shared.dll", "CitizenFX.FiveM.Client.dll"
 )
 $ServerFiles = @(
-    "FivePRS.Server.net.dll", "FivePRS.Core.dll", "FivePRS.Native.dll", "Newtonsoft.Json.dll",
+    "FivePRS.Server.net.dll", "FivePRS.Core.dll", "Newtonsoft.Json.dll",
+    "CitizenFX.FiveM.Shared.dll", "CitizenFX.FiveM.Server.dll",
+    "FivePRS.Server.Sqlite.dll", "FivePRS.Native.dll",
     "Microsoft.Data.Sqlite.dll", "SQLitePCLRaw.batteries_v2.dll", "SQLitePCLRaw.core.dll",
     "SQLitePCLRaw.provider.dynamic_cdecl.dll", "SQLitePCLRaw.provider.e_sqlite3.dll",
-    "System.Buffers.dll", "System.Memory.dll", "System.Numerics.Vectors.dll", "System.Runtime.CompilerServices.Unsafe.dll",
-    "Windows.dll", "Microsoft.Windows.SDK.NET.dll",
     "e_sqlite3.dll", "libe_sqlite3.so"
 )
 
 function Copy-Shipped($name, $from, $to, $files) {
     Info "Copying $name binaries..."
     $built = Get-ChildItem $from -File | Where-Object {
-        ($_.Extension -eq ".dll" -or $_.Extension -eq ".so") -and $_.Name -notlike "CitizenFX.*"
+        ($_.Extension -eq ".dll" -or $_.Extension -eq ".so") -and $_.Name -ne "CitizenFX.Base.dll" -and $_.Name -notlike "MessagePack*"
     } | ForEach-Object { $_.Name }
 
     $unexpected = $built | Where-Object { $files -notcontains $_ }
@@ -90,12 +91,12 @@ Copy-Shipped "server" "$Root\bin\server" "$DistDir\server" $ServerFiles
 "  - New agency modules (EMS, Fire, etc.)",
 "  - Custom command packs",
 "  - HUD / NUI overlay systems",
-"  - Additional BaseScript modules",
+"  - Additional IScript modules",
 "",
 "Building a plugin:",
 "  - Reference client\FivePRS.Core.dll and client\FivePRS.Client.net.dll",
-"  - Subclass BaseScript for any systems you need",
-"  - Build as a net452 Class Library named <Name>.net.dll",
+"  - Implement IScript (CitizenFX.FiveM.Client 0.0.5-alpha) for any systems you need",
+"  - Build as a net10.0 Class Library named <Name>.net.dll",
 "  - Drop the output DLL here and restart fiveprs"
 ) | Set-Content "$DistDir\plugins\README.txt" -Encoding ASCII
 
@@ -114,7 +115,7 @@ Copy-Shipped "server" "$Root\bin\server" "$DistDir\server" $ServerFiles
 "Building a callout pack:",
 "  - Reference client\FivePRS.Core.dll and client\FivePRS.Client.net.dll",
 "  - Subclass CalloutBase and annotate with [CalloutInfo(Name, Dept, Weight)]",
-"  - Build as a net452 Class Library named <Name>.net.dll",
+"  - Build as a net10.0 Class Library named <Name>.net.dll",
 "  - Drop the output DLL here and restart fiveprs - no core recompile needed"
 ) | Set-Content "$DistDir\callouts\README.txt" -Encoding ASCII
 
@@ -130,7 +131,7 @@ Copy-Shipped "server" "$Root\bin\server" "$DistDir\server" $ServerFiles
 "  - Subclass FivePRS.Client.Terminal.TerminalApp (Id, Label, Icon, Color)",
 "  - Return an AppScreen from BuildScreen, or set Page to your own HTML",
 "    page such as apps/myapp/index.html and put the page in apps\myapp\",
-"  - Build as a net452 Class Library named <Name>.net.dll",
+"  - Build as a net10.0 Class Library named <Name>.net.dll",
 "  - Drop the DLL (and its folder) here and restart fiveprs",
 "",
 "Apps can also come from any resource with exports.fiveprs:registerApp.",

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
 using FivePRS.Core.Events;
 
 namespace FivePRS.Server.Http
@@ -26,9 +26,9 @@ namespace FivePRS.Server.Http
             var completion = new TaskCompletionSource<HttpResult>();
             Pending[id] = completion;
 
-            BaseScript.TriggerEvent(EventNames.LocalHttpRequest, id, url, savePath, accept, check);
+            API.EmitLocal(EventNames.LocalHttpRequest, id, url, savePath, accept, check);
 
-            var finished = await Task.WhenAny(completion.Task, BaseScript.Delay(timeoutMs));
+            var finished = await Task.WhenAny(completion.Task, API.Delay(timeoutMs));
             Pending.Remove(id);
 
             return finished == completion.Task ? completion.Task.Result : new HttpResult { Error = "timed out" };

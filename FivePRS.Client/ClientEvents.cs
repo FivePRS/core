@@ -1,7 +1,6 @@
 using System;
 using System.Text;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Core.Logging;
 using Newtonsoft.Json;
 
@@ -26,9 +25,9 @@ namespace FivePRS.Client
                 try
                 {
                     if (remote)
-                        BaseScript.TriggerServerEvent(eventName, args);
+                        API.EmitServer(eventName, args);
                     else
-                        BaseScript.TriggerEvent(eventName, args);
+                        API.EmitLocal(eventName, args);
                     return;
                 }
                 catch (ArgumentException ex) when (ex.Message.Contains("expected a managed pointer"))
@@ -39,7 +38,7 @@ namespace FivePRS.Client
             }
 
             var payload = JsonConvert.SerializeObject(new { e = eventName, r = remote, n = args.Length, a = args });
-            API.ExecuteCommand($"{RelayCommand} {ToHex(payload)}");
+            Native.ExecuteCommand($"{RelayCommand} {ToHex(payload)}");
         }
 
         private static string ToHex(string value)

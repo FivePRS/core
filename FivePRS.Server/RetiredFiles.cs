@@ -14,6 +14,12 @@ namespace FivePRS.Server
             "Microsoft.Extensions.Logging.Abstractions.dll",
             "System.Diagnostics.DiagnosticSource.dll",
             "System.Threading.Tasks.Extensions.dll",
+            "System.Buffers.dll",
+            "System.Memory.dll",
+            "System.Numerics.Vectors.dll",
+            "System.Runtime.CompilerServices.Unsafe.dll",
+            "Windows.dll",
+            "Microsoft.Windows.SDK.NET.dll",
         };
 
         public static List<string> Remove(string directory, Action<string> warn)

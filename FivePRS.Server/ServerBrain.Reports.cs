@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Events;
 using FivePRS.Server.Civilian;
@@ -19,12 +21,12 @@ namespace FivePRS.Server
 
         private void RegisterReportEvents()
         {
-            EventHandlers[EventNames.ServerReportDraft]    += new Action<Player, string>(OnReportDraft);
-            EventHandlers[EventNames.ServerReportsRequest] += new Action<Player>(OnReportsRequest);
-            EventHandlers[EventNames.ServerReportSave]     += new Action<Player, int, string>(OnReportSave);
-            EventHandlers[EventNames.ServerReportFile]     += new Action<Player, int, string>(OnReportFile);
-            EventHandlers[EventNames.ServerReportSearch]   += new Action<Player, string, string>(OnReportSearch);
-            Tick += ReportSweepTickAsync;
+            API.OnNetEvent(EventNames.ServerReportDraft, new Action<Player, string>(OnReportDraft));
+            API.OnNetEvent(EventNames.ServerReportsRequest, new Action<Player>(OnReportsRequest));
+            API.OnNetEvent(EventNames.ServerReportSave, new Action<Player, int, string>(OnReportSave));
+            API.OnNetEvent(EventNames.ServerReportFile, new Action<Player, int, string>(OnReportFile));
+            API.OnNetEvent(EventNames.ServerReportSearch, new Action<Player, string, string>(OnReportSearch));
+            API.EveryTick(ReportSweepTickAsync);
         }
 
         private async void OnReportDraft([FromSource] Player player, string json)
@@ -152,7 +154,7 @@ namespace FivePRS.Server
 
         private async Task ReportSweepTickAsync()
         {
-            await Delay(ReportSweepMs);
+            await API.Delay(ReportSweepMs);
             if (_reports is null) return;
 
             try

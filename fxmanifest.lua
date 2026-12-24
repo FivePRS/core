@@ -54,6 +54,8 @@ files {
     'nui/apps/**/*',
     'client/FivePRS.Core.dll',
     'client/Newtonsoft.Json.dll',
+    'client/CitizenFX.FiveM.Shared.dll',
+    'client/CitizenFX.FiveM.Client.dll',
     'plugins/*.dll',
     'callouts/*.dll',
     'apps/**/*',

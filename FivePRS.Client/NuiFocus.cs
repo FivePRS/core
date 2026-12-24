@@ -1,4 +1,4 @@
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 
 namespace FivePRS.Client
 {
@@ -6,15 +6,15 @@ namespace FivePRS.Client
     {
         public static void Take()
         {
-            API.SetNuiFocus(false, false);
-            API.SetNuiFocus(true, true);
+            Native.SetNuiFocus(false, false);
+            Native.SetNuiFocus(true, true);
         }
 
-        public static void Release() => API.SetNuiFocus(false, false);
+        public static void Release() => Native.SetNuiFocus(false, false);
 
         public static void EnsureTaken()
         {
-            if (!API.IsNuiFocused())
+            if (!Native.IsNuiFocused())
                 Take();
         }
     }

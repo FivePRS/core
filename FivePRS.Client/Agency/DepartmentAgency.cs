@@ -1,7 +1,8 @@
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Callouts;
 using FivePRS.Client.Gear;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Loadout;
 using FivePRS.Client.Stations;
 using FivePRS.Client.VehicleSpawner;
@@ -111,7 +112,7 @@ namespace FivePRS.Client.Agency
                 StationService.SetRoute(station);
                 _arrivalStation = station;
                 _arrivalVehicle = vehicleConfig;
-                Tick += WaitForArrivalTick;
+                Ticks.Add(WaitForArrivalTick);
                 return $"Head to ~y~{station.Name}~w~. Your vehicle is waiting there.";
             }
 
@@ -136,7 +137,7 @@ namespace FivePRS.Client.Agency
 
             if (StationService.DistanceTo(_arrivalStation) > StationService.ArrivalRadius)
             {
-                await Delay(1000);
+                await API.Delay(1000);
                 return;
             }
 
@@ -150,12 +151,12 @@ namespace FivePRS.Client.Agency
 
         private void StopWaitingForArrival()
         {
-            Tick -= WaitForArrivalTick;
+            Ticks.Remove(WaitForArrivalTick);
             _arrivalStation = null;
             _arrivalVehicle = null;
         }
 
-        private static string VehicleMessage(CitizenFX.Core.Vehicle? vehicle) =>
+        private static string VehicleMessage(Gta.Vehicle? vehicle) =>
             vehicle is not null
                 ? "Your vehicle is marked on the map."
                 : "~r~Vehicle spawn failed~w~ — proceed on foot.";

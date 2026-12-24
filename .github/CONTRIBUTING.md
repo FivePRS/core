@@ -40,7 +40,7 @@ All contributors are expected to engage respectfully. Harassment, discrimination
 
 **Prerequisites**
 
-- .NET 6 SDK
+- .NET 10 SDK
 - Visual Studio 2022 or JetBrains Rider (recommended)
 - A local FiveM server build (for live testing)
 

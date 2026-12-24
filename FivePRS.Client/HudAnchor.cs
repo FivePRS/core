@@ -1,5 +1,5 @@
 using System;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 
 namespace FivePRS.Client
 {
@@ -10,8 +10,8 @@ namespace FivePRS.Client
 
         public static object Minimap()
         {
-            var aspect = API.GetAspectRatio(false);
-            var inset = SafeZoneMargin * Math.Abs(API.GetSafeZoneSize() - 1f) * 10f;
+            var aspect = Native.GetAspectRatio(false);
+            var inset = SafeZoneMargin * Math.Abs(Native.GetSafeZoneSize() - 1f) * 10f;
             var bottom = 1f - inset;
 
             return new
@@ -20,7 +20,7 @@ namespace FivePRS.Client
                 top = bottom - 1f / MinimapHeightRatio,
                 bottom,
                 width = 1f / (4f * aspect),
-                visible = !API.IsRadarHidden(),
+                visible = !Native.IsRadarHidden(),
             };
         }
     }

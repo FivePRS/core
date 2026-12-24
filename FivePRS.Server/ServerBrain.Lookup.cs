@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -22,13 +24,13 @@ namespace FivePRS.Server
 
         private void RegisterLookupEvents()
         {
-            EventHandlers[EventNames.ServerLookupName]       += new Action<Player, string>(OnLookupName);
-            EventHandlers[EventNames.ServerLookupPlate]      += new Action<Player, string>(OnLookupPlate);
-            EventHandlers[EventNames.ServerLookupCharacter]  += new Action<Player, int>(OnLookupCharacter);
-            EventHandlers[EventNames.ServerRecordIssue]      += new Action<Player, int, int, string, int>(OnRecordIssue);
-            EventHandlers[EventNames.ServerRecordResolve]    += new Action<Player, int, bool>(OnRecordResolve);
-            EventHandlers[EventNames.ServerLicenseSetStatus] += new Action<Player, int, string, int>(OnLicenseSetStatus);
-            EventHandlers[EventNames.ServerVehicleFlag]      += new Action<Player, int, bool>(OnVehicleFlag);
+            API.OnNetEvent(EventNames.ServerLookupName, new Action<Player, string>(OnLookupName));
+            API.OnNetEvent(EventNames.ServerLookupPlate, new Action<Player, string>(OnLookupPlate));
+            API.OnNetEvent(EventNames.ServerLookupCharacter, new Action<Player, int>(OnLookupCharacter));
+            API.OnNetEvent(EventNames.ServerRecordIssue, new Action<Player, int, int, string, int>(OnRecordIssue));
+            API.OnNetEvent(EventNames.ServerRecordResolve, new Action<Player, int, bool>(OnRecordResolve));
+            API.OnNetEvent(EventNames.ServerLicenseSetStatus, new Action<Player, int, string, int>(OnLicenseSetStatus));
+            API.OnNetEvent(EventNames.ServerVehicleFlag, new Action<Player, int, bool>(OnVehicleFlag));
         }
 
         private void OnLookupName([FromSource] Player player, string term) =>

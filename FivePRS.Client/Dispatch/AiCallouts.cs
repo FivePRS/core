@@ -1,4 +1,4 @@
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
 using FivePRS.Client.Callouts;
 using FivePRS.Core.Events;
 
@@ -8,11 +8,11 @@ namespace FivePRS.Client.Dispatch
     {
         private const string DisabledKey = "ai_callouts_off";
 
-        public static bool Enabled => API.GetResourceKvpInt(DisabledKey) == 0;
+        public static bool Enabled => Native.GetResourceKvpInt(DisabledKey) == 0;
 
         public static void Set(bool enabled)
         {
-            API.SetResourceKvpInt(DisabledKey, enabled ? 0 : 1);
+            Native.SetResourceKvpInt(DisabledKey, enabled ? 0 : 1);
             ClientEvents.TriggerServer(EventNames.ServerSetAiCallouts, enabled);
 
             if (!enabled && CalloutDispatcher.PendingOffer is not null)

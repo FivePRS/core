@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
 using FivePRS.Core.Events;
 using Newtonsoft.Json;
 
@@ -112,9 +112,9 @@ namespace FivePRS.Server.Framework
 
             try
             {
-                BaseScript.TriggerEvent(EventNames.LocalFrameworkRequest, id, method, JsonConvert.SerializeObject(args));
+                API.EmitLocal(EventNames.LocalFrameworkRequest, id, method, JsonConvert.SerializeObject(args));
 
-                var finished = await Task.WhenAny(completion.Task, BaseScript.Delay(TimeoutMs));
+                var finished = await Task.WhenAny(completion.Task, API.Delay(TimeoutMs));
                 await MainThread.Resume();
                 if (finished != completion.Task)
                     throw new TimeoutException($"The framework didn't answer '{method}' within {TimeoutMs / 1000} seconds.");

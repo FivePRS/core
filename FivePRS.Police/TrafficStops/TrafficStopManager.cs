@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
 using FivePRS.Client;
 using FivePRS.Client.Agency;
 using FivePRS.Client.Arrest;
 using FivePRS.Client.Dispatch;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Menu;
 using FivePRS.Client.Terminal;
 using FivePRS.Core.Civilian;
@@ -20,7 +22,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Police.TrafficStops
 {
-    public class TrafficStopManager : BaseScript
+    public class TrafficStopManager : IScript
     {
         private const float TargetRange = 30f;
         private const float TargetCone = 0.85f;
@@ -41,19 +43,19 @@ namespace FivePRS.Police.TrafficStops
 
         public TrafficStopManager()
         {
-            API.RegisterCommand(KeyCommands.TrafficStop, new Action<int, List<object>, string>((_, __, ___) => StartVehicleStop()), false);
-            API.RegisterKeyMapping(KeyCommands.TrafficStop, "FivePRS: Traffic stop", "keyboard", "LSHIFT");
+            CommandRegistry.Register(KeyCommands.TrafficStop, new Action<int, List<object>, string>((_, __, ___) => StartVehicleStop()), false);
+            KeyMappings.Register(KeyCommands.TrafficStop, "FivePRS: Traffic stop", "LSHIFT");
 
-            EventHandlers[EventNames.ClientStopResult] += new Action<string, string, string>(OnStopResult);
-            EventHandlers[EventNames.ClientLookupError] += new Action<string>(OnLookupError);
-            EventHandlers["onClientResourceStop"] += new Action<string>(name =>
+            API.OnNetEvent(EventNames.ClientStopResult, new Action<string, string, string>(OnStopResult));
+            API.OnNetEvent(EventNames.ClientLookupError, new Action<string>(OnLookupError));
+            API.OnEvent("onClientResourceStop", new Action<string>(name =>
             {
-                if (name == API.GetCurrentResourceName()) _ = EndAsync(true, null);
-            });
+                if (name == Native.GetCurrentResourceName()) _ = EndAsync(true, null);
+            }));
 
             Interactions.Register(TryInteract);
             StreetIdentity.CurrentStop = DescribeStop;
-            Tick += OnTick;
+            Ticks.Add(OnTick);
         }
 
         private static StreetStop? DescribeStop()
@@ -80,7 +82,7 @@ namespace FivePRS.Police.TrafficStops
 
         private async Task OnTick()
         {
-            await Delay(ScanIntervalMs);
+            await API.Delay(ScanIntervalMs);
 
             if (_stop is not null)
             {
@@ -101,14 +103,14 @@ namespace FivePRS.Police.TrafficStops
         {
             var player = Game.PlayerPed;
             var own    = player.CurrentVehicle;
-            if (own is null || !own.Exists() || own.Driver != player || !API.IsVehicleSirenOn(own.Handle)) return null;
+            if (own is null || !own.Exists() || own.Driver != player || !Native.IsVehicleSirenOn(own.Handle)) return null;
 
             Vehicle? best = null;
             var bestDistance = TargetRange;
 
             foreach (var vehicle in World.GetAllVehicles())
             {
-                if (vehicle.Handle == own.Handle || !vehicle.Exists() || API.IsEntityAMissionEntity(vehicle.Handle)) continue;
+                if (vehicle.Handle == own.Handle || !vehicle.Exists() || Native.IsEntityAMissionEntity(vehicle.Handle)) continue;
 
                 var driver = vehicle.Driver;
                 if (driver is null || !driver.Exists() || driver.IsPlayer || driver.IsDead) continue;
@@ -117,7 +119,7 @@ namespace FivePRS.Police.TrafficStops
                 var distance = offset.Length();
                 if (distance >= bestDistance || distance < 1f) continue;
 
-                offset.Normalize();
+                offset = Vector3.Normalize(offset);
                 if (Vector3.Dot(offset, own.ForwardVector) < TargetCone) continue;
 
                 best = vehicle;
@@ -138,13 +140,13 @@ namespace FivePRS.Police.TrafficStops
             foreach (var ped in World.GetAllPeds())
             {
                 if (ped.Handle == player.Handle || !ped.Exists() || ped.IsPlayer || ped.IsDead || ped.IsInVehicle()) continue;
-                if (!API.IsPedHuman(ped.Handle) || API.IsEntityAMissionEntity(ped.Handle)) continue;
+                if (!Native.IsPedHuman(ped.Handle) || Native.IsEntityAMissionEntity(ped.Handle)) continue;
 
                 var offset   = ped.Position - player.Position;
                 var distance = offset.Length();
                 if (distance >= bestDistance) continue;
 
-                offset.Normalize();
+                offset = Vector3.Normalize(offset);
                 if (Vector3.Dot(offset, player.ForwardVector) < PedestrianCone) continue;
 
                 best = ped;
@@ -204,7 +206,7 @@ namespace FivePRS.Police.TrafficStops
             switch (stop.Phase)
             {
                 case StopPhase.PullingOver:
-                    var elapsed = API.GetGameTimer() - stop.StartedAt;
+                    var elapsed = Native.GetGameTimer() - stop.StartedAt;
                     if (stop.Person.WillFlee && stop.Vehicle!.Speed < 4f)
                     {
                         stop.Flee();

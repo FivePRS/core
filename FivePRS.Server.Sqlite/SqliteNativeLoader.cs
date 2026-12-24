@@ -45,7 +45,7 @@ namespace FivePRS.Server.Database
             {
                 throw new NotSupportedException(
                     "SQLite can't run because this server doesn't allow resources to load native libraries. " +
-                    "GTA V Enhanced servers aren't supported yet; use a GTA V Legacy server.", ex);
+                    "Set fiveprs_db_type \"mysql\" to use MySQL or MariaDB through oxmysql.", ex);
             }
 
             var open   = library.GetMethod("Open", BindingFlags.Public | BindingFlags.Static)!;

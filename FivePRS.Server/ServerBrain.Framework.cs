@@ -2,7 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
@@ -25,8 +26,8 @@ namespace FivePRS.Server
 
         private void RegisterFrameworkEvents()
         {
-            EventHandlers[EventNames.LocalFrameworkResponse] += new Action<string, string, string>(FrameworkBridge.OnResponse);
-            EventHandlers[EventNames.LocalFrameworkChanged]  += new Action<int, string>(OnFrameworkChanged);
+            API.OnEvent(EventNames.LocalFrameworkResponse, new Action<string, string, string>(FrameworkBridge.OnResponse));
+            API.OnEvent(EventNames.LocalFrameworkChanged, new Action<int, string>(OnFrameworkChanged));
         }
 
         private async Task DetectFrameworkAsync()
@@ -256,9 +257,9 @@ namespace FivePRS.Server
 
         private bool CanJoin(Player player, Department department)
         {
-            if (_framework is null) return _permissions.CanJoinDepartment(player.Handle, department);
+            if (_framework is null) return _permissions.CanJoinDepartment(player.StrHandle, department);
             if (department == Department.None) return false;
-            if (_permissions.IsAdmin(player.Handle)) return true;
+            if (_permissions.IsAdmin(player.StrHandle)) return true;
             return _frameworkJobs.TryGetValue(ServerId(player), out var match) && match.Department == department;
         }
 

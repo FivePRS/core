@@ -1,6 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using CitizenFX.Core;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Police;
@@ -14,8 +16,8 @@ namespace FivePRS.Server
 
         private void RegisterRadarEvents()
         {
-            EventHandlers[EventNames.ServerSpeedClock]         += new Action<Player, string>(OnSpeedClock);
-            EventHandlers[EventNames.ServerSpeedClocksRequest] += new Action<Player>(OnSpeedClocksRequest);
+            API.OnNetEvent(EventNames.ServerSpeedClock, new Action<Player, string>(OnSpeedClock));
+            API.OnNetEvent(EventNames.ServerSpeedClocksRequest, new Action<Player>(OnSpeedClocksRequest));
         }
 
         private async void OnSpeedClock([FromSource] Player player, string json)

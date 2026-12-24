@@ -1,4 +1,3 @@
-using CitizenFX.Core.Native;
 using FivePRS.Core.Text;
 
 namespace FivePRS.Client
@@ -16,6 +15,6 @@ namespace FivePRS.Client
         public static string TrafficStop => For(KeyCommands.TrafficStop);
 
         public static string For(string command) =>
-            $"~INPUT_{(uint)API.GetHashKey(command) | 0x80000000:X8}~";
+            KeyMappings.Label(command) is { } key ? $"~b~[{key}]~s~" : $"~b~/{command}~s~";
     }
 }

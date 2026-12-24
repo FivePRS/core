@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Terminal.Apps;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
@@ -155,8 +155,8 @@ namespace FivePRS.Client.App
             var driver = vehicle.Driver;
             if (driver is not null && driver.Exists() && driver.IsPlayer) return false;
 
-            var last = API.GetLastPedInVehicleSeat(vehicle.Handle, -1);
-            return last == 0 || !API.IsPedAPlayer(last);
+            var last = Native.GetLastPedInVehicleSeat(vehicle.Handle, -1);
+            return last == 0 || !Native.IsPedAPlayer(last);
         }
 
         public static void Open(IDictionary<string, object> data)

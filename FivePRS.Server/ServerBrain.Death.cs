@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Server;
+using CitizenFX.FiveM.Server.Entities;
+using CitizenFX.FiveM.Shared.Serialization;
 using FivePRS.Core.Config;
 using FivePRS.Core.Events;
 using FivePRS.Core.Models;
@@ -21,9 +23,9 @@ namespace FivePRS.Server
 
         private void RegisterDeathEvents()
         {
-            EventHandlers[EventNames.ServerPlayerDowned]    += new Action<Player>(OnPlayerDowned);
-            EventHandlers[EventNames.ServerPlayerRespawned] += new Action<Player>(OnPlayerRespawned);
-            EventHandlers[EventNames.ServerRevivePlayer]    += new Action<Player, int>(OnRevivePlayer);
+            API.OnNetEvent(EventNames.ServerPlayerDowned, new Action<Player>(OnPlayerDowned));
+            API.OnNetEvent(EventNames.ServerPlayerRespawned, new Action<Player>(OnPlayerRespawned));
+            API.OnNetEvent(EventNames.ServerRevivePlayer, new Action<Player, int>(OnRevivePlayer));
             RegisterAdminCommand("fprs_revive", "<player id>", 1, AdminReviveAsync);
         }
 
@@ -50,13 +52,13 @@ namespace FivePRS.Server
             if (!_downed.Contains(targetId) || !TryGetPlayer(targetId, out var target)) return;
 
             var isMedic = TryGetCached(medic, out var license, out var data) && data.IsOnDuty && data.Department == Department.EMS;
-            if (!isMedic && !_permissions.IsAdmin(medic.Handle))
+            if (!isMedic && !_permissions.IsAdmin(medic.StrHandle))
             {
                 Notify(medic, "~r~Only on-duty EMS can revive people.");
                 return;
             }
 
-            var distance = Vector3.Distance(API.GetEntityCoords(API.GetPlayerPed(medic.Handle)), API.GetEntityCoords(API.GetPlayerPed(target.Handle)));
+            var distance = Vector3.Distance(Native.GetEntityCoords(Native.GetPlayerPed(medic.StrHandle)), Native.GetEntityCoords(Native.GetPlayerPed(target.StrHandle)));
             if (distance > ReviveRange)
             {
                 Notify(medic, "~r~Get closer to the patient first.");
@@ -123,7 +125,7 @@ namespace FivePRS.Server
                 }
             }
 
-            var position = API.GetEntityCoords(API.GetPlayerPed(player.Handle));
+            var position = Native.GetEntityCoords(Native.GetPlayerPed(player.StrHandle));
             var (callId, error) = _dispatch.CreateEmergencyCall(ServerId(player), name, Department.EMS, PersonDown, position.X, position.Y, position.Z);
             if (error is not null) return;
 

@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CitizenFX.Core;
-using CitizenFX.Core.Native;
+using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Shared.Script;
+using FivePRS.Client.Gta;
 using FivePRS.Client.Loadout;
 using FivePRS.Core.Civilian;
 using FivePRS.Core.Config;
@@ -13,7 +14,7 @@ using Newtonsoft.Json;
 
 namespace FivePRS.Client.Appearance
 {
-    public class AppearanceManager : BaseScript
+    public class AppearanceManager : IScript
     {
         private const int CheckIntervalMs = 250;
         private const int ModelTimeoutMs = 10_000;
@@ -31,8 +32,8 @@ namespace FivePRS.Client.Appearance
 
         public AppearanceManager()
         {
-            EventHandlers[EventNames.ClientAppearance] += new Action<int, string>(OnAppearance);
-            Tick += KeepAppliedAsync;
+            API.OnNetEvent(EventNames.ClientAppearance, new Action<int, string>(OnAppearance));
+            Ticks.Add(KeepAppliedAsync);
         }
 
         public static IEnumerable<string> AllowedStandardModels => ConfigManager.Settings.Creator.AllowedStandardModels;
@@ -51,13 +52,13 @@ namespace FivePRS.Client.Appearance
 
         private async Task KeepAppliedAsync()
         {
-            await Delay(CheckIntervalMs);
+            await API.Delay(CheckIntervalMs);
             if (Current is null || _applying || LoadoutManager.IsInUniform || CharacterCreator.IsOpen) return;
 
             var ped = Game.PlayerPed;
-            if (!ped.Exists() || ped.IsDead || API.GetIsLoadingScreenActive() || API.IsPlayerSwitchInProgress()) return;
+            if (!ped.Exists() || ped.IsDead || Native.GetIsLoadingScreenActive() || Native.IsPlayerSwitchInProgress()) return;
 
-            var wearing = API.GetEntityModel(ped.Handle) == API.GetHashKey(Current.Model);
+            var wearing = Native.GetEntityModel(ped.Handle) == Native.GetHashKey(Current.Model);
             if (!_stale && ped.Handle == _appliedPed && wearing) return;
 
             Log.Debug($"Applying {Current.Model} to ped {ped.Handle} (stale {_stale}, last ped {_appliedPed}, model matches {wearing}).");
@@ -91,45 +92,45 @@ namespace FivePRS.Client.Appearance
             if (appearance.IsFreemode)
             {
                 var blend = appearance.HeadBlend;
-                API.SetPedHeadBlendData(ped, blend.ShapeFirst, blend.ShapeSecond, 0, blend.SkinFirst, blend.SkinSecond, 0,
+                Native.SetPedHeadBlendData(ped, blend.ShapeFirst, blend.ShapeSecond, 0, blend.SkinFirst, blend.SkinSecond, 0,
                     blend.ShapeMix, blend.SkinMix, 0f, false);
 
                 for (var i = 0; i < appearance.FaceFeatures.Count; i++)
-                    API.SetPedFaceFeature(ped, i, appearance.FaceFeatures[i]);
+                    Native.SetPedFaceFeature(ped, i, appearance.FaceFeatures[i]);
 
                 foreach (var overlay in appearance.Overlays)
                     ApplyOverlay(ped, overlay);
 
-                API.SetPedEyeColor(ped, appearance.EyeColor);
+                Native.SetPedEyeColor(ped, appearance.EyeColor);
             }
 
             foreach (var item in appearance.Components)
             {
-                if (API.IsPedComponentVariationValid(ped, item.Slot, item.Drawable, item.Texture))
-                    API.SetPedComponentVariation(ped, item.Slot, item.Drawable, item.Texture, 0);
+                if (Native.IsPedComponentVariationValid(ped, item.Slot, item.Drawable, item.Texture))
+                    Native.SetPedComponentVariation(ped, item.Slot, item.Drawable, item.Texture, 0);
             }
 
             foreach (var prop in appearance.Props)
             {
                 if (prop.Drawable < 0)
-                    API.ClearPedProp(ped, prop.Slot);
+                    Native.ClearPedProp(ped, prop.Slot, false);
                 else
-                    API.SetPedPropIndex(ped, prop.Slot, prop.Drawable, Math.Max(0, prop.Texture), true);
+                    Native.SetPedPropIndex(ped, prop.Slot, prop.Drawable, Math.Max(0, prop.Texture), true, false);
             }
 
             if (appearance.IsFreemode)
-                API.SetPedHairColor(ped, appearance.HairColor, appearance.HairHighlight);
+                Native.SetPedHairColor(ped, appearance.HairColor, appearance.HairHighlight);
 
             return true;
         }
 
         public static void ApplyOverlay(int ped, HeadOverlay overlay)
         {
-            API.SetPedHeadOverlay(ped, overlay.Index, overlay.Style < 0 ? 255 : overlay.Style, overlay.Opacity);
+            Native.SetPedHeadOverlay(ped, overlay.Index, overlay.Style < 0 ? 255 : overlay.Style, overlay.Opacity);
 
             var colorType = OverlayColorType(overlay.Index);
             if (colorType != 0)
-                API.SetPedHeadOverlayColor(ped, overlay.Index, colorType, overlay.Color, overlay.SecondColor);
+                Native.SetPedHeadOverlayColor(ped, overlay.Index, colorType, overlay.Color, overlay.SecondColor);
         }
 
         public static int OverlayColorType(int index) => index switch
@@ -141,30 +142,30 @@ namespace FivePRS.Client.Appearance
 
         public static async Task<bool> SetModelAsync(string modelName)
         {
-            var hash = (uint)API.GetHashKey(modelName);
-            if (API.GetEntityModel(Game.PlayerPed.Handle) == (int)hash) return true;
+            var hash = (uint)Native.GetHashKey(modelName);
+            if (Native.GetEntityModel(Game.PlayerPed.Handle) == (int)hash) return true;
 
             var model = new Model((int)hash);
             if (!model.IsValid || !model.IsPed) return false;
 
             model.Request();
-            var deadline = API.GetGameTimer() + ModelTimeoutMs;
-            while (!model.IsLoaded && API.GetGameTimer() < deadline)
-                await Delay(0);
+            var deadline = Native.GetGameTimer() + ModelTimeoutMs;
+            while (!model.IsLoaded && Native.GetGameTimer() < deadline)
+                await API.Delay(0);
 
             var changed = await Game.Player.ChangeModel(model);
             model.MarkAsNoLongerNeeded();
-            if (changed) API.SetPedDefaultComponentVariation(Game.PlayerPed.Handle);
+            if (changed) Native.SetPedDefaultComponentVariation(Game.PlayerPed.Handle);
             return changed;
         }
 
         public static CharacterAppearance Capture()
         {
             var ped   = Game.PlayerPed.Handle;
-            var model = API.GetEntityModel(ped);
+            var model = Native.GetEntityModel(ped);
             var name  = new[] { AppearanceRules.MaleFreemode, AppearanceRules.FemaleFreemode }
                 .Concat(AllowedStandardModels)
-                .FirstOrDefault(m => API.GetHashKey(m) == model);
+                .FirstOrDefault(m => Native.GetHashKey(m) == model);
 
             var appearance = new CharacterAppearance { Model = name ?? AppearanceRules.MaleFreemode };
             if (name is null) return appearance;
@@ -174,20 +175,20 @@ namespace FivePRS.Client.Appearance
                 .Select(slot => new ClothingItem
                 {
                     Slot     = slot,
-                    Drawable = API.GetPedDrawableVariation(ped, slot),
-                    Texture  = API.GetPedTextureVariation(ped, slot),
+                    Drawable = Native.GetPedDrawableVariation(ped, slot),
+                    Texture  = Native.GetPedTextureVariation(ped, slot),
                 })
                 .ToList();
             appearance.Props = AppearanceRules.PropSlots
                 .Select(slot => new ClothingItem
                 {
                     Slot     = slot,
-                    Drawable = API.GetPedPropIndex(ped, slot),
-                    Texture  = API.GetPedPropTextureIndex(ped, slot),
+                    Drawable = Native.GetPedPropIndex(ped, slot, false),
+                    Texture  = Native.GetPedPropTextureIndex(ped, slot),
                 })
                 .ToList();
-            appearance.HairColor = Math.Max(0, API.GetPedHairColor(ped));
-            appearance.HairHighlight = Math.Max(0, API.GetPedHairHighlightColor(ped));
+            appearance.HairColor = Math.Max(0, Native.GetPedHairColor(ped));
+            appearance.HairHighlight = Math.Max(0, Native.GetPedHairHighlightColor(ped));
             return appearance;
         }
     }
